@@ -1,0 +1,2470 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Huffman Lab — watch text shrink</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=Inter+Tight:wght@400;500;600&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#141B2D;
+  --panel:#1C2740;
+  --panel-2:#222E4C;
+  --edge:#33415F;
+  --dim:#A9B6D6;
+  --paper:#E9EDF7;
+  /* heat ramp: cold letters -> hot letters */
+  --c1:#4A6FE3;
+  --c2:#2FB6C4;
+  --c3:#E8C547;
+  --c4:#F2803C;
+  --c5:#F0525A;
+  --gain:#4FD9A0;
+  --radius:14px;
+  --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  --body:"Inter Tight",system-ui,-apple-system,Segoe UI,sans-serif;
+  --display:"Bricolage Grotesque","Inter Tight",system-ui,sans-serif;
+}
+
+*{box-sizing:border-box}
+:root{color-scheme:dark;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:calc(64px + env(safe-area-inset-top,0px))}
+html,body{margin:0;padding:0}
+body{
+  background:
+    radial-gradient(900px 500px at 78% -12%, rgba(240,82,90,.16), transparent 62%),
+    radial-gradient(760px 460px at 6% 4%, rgba(74,111,227,.20), transparent 60%),
+    var(--bg);
+  color:var(--paper);
+  font-family:var(--body);
+  font-size:16px;
+  line-height:1.6;
+  -webkit-font-smoothing:antialiased;
+  min-height:100vh;
+}
+.wrap{max-width:1080px;margin:0 auto;padding:34px 20px 90px}
+
+/* ---------- header ---------- */
+.masthead{margin-bottom:26px}
+.eyebrow{
+  font-family:var(--mono);font-size:11px;letter-spacing:.22em;text-transform:uppercase;
+  color:var(--dim);display:flex;align-items:center;gap:10px;margin-bottom:10px;
+}
+.eyebrow::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--edge),transparent)}
+h1{
+  font-family:var(--display);font-weight:800;font-size:clamp(34px,7vw,58px);
+  line-height:.98;letter-spacing:-.035em;margin:0 0 12px;
+}
+h1 .bits{
+  font-family:var(--mono);font-weight:700;font-size:.44em;letter-spacing:-.02em;
+  vertical-align:.5em;color:var(--c3);
+}
+.sub{color:var(--dim);max-width:60ch;margin:0;font-size:16px}
+
+/* ---------- cards ---------- */
+.card{
+  background:linear-gradient(180deg,rgba(255,255,255,.035),transparent), var(--panel);
+  border:1px solid var(--edge);border-radius:var(--radius);
+  padding:22px;margin-top:26px;
+  border-top:3px solid var(--acc,var(--edge));
+}
+.card-head{display:flex;align-items:baseline;justify-content:space-between;gap:14px;margin-bottom:14px;flex-wrap:wrap}
+.card-title{font-family:var(--display);font-weight:800;font-size:20px;letter-spacing:-.02em;margin:0}
+.card-note{color:var(--dim);font-size:14px;margin:0}
+
+/* ---------- input ---------- */
+textarea{
+  width:100%;min-height:120px;resize:vertical;
+  background:#111827;color:var(--paper);
+  border:1px solid var(--edge);border-radius:10px;
+  padding:14px;font-family:var(--mono);font-size:14px;line-height:1.6;
+}
+textarea:focus{outline:2px solid var(--c1);outline-offset:1px;border-color:transparent}
+
+.meter{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.stat{
+  background:var(--panel-2);border:1px solid var(--edge);border-radius:10px;
+  padding:8px 13px;min-width:96px;
+}
+.stat b{display:block;font-family:var(--mono);font-size:19px;font-weight:700;letter-spacing:-.02em}
+.stat span{display:block;font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);margin-top:2px}
+
+.controls{display:flex;flex-wrap:wrap;gap:9px;margin-top:16px;align-items:center}
+button{
+  font-family:var(--body);font-size:14px;font-weight:600;cursor:pointer;
+  border-radius:10px;padding:10px 17px;border:1px solid var(--edge);
+  background:var(--panel-2);color:var(--paper);transition:transform .12s,background .18s,border-color .18s;
+}
+button:hover:not(:disabled){background:#2A375A;border-color:#4A5C85}
+button:active:not(:disabled){transform:translateY(1px)}
+button:disabled{opacity:.42;cursor:not-allowed}
+button:focus-visible{outline:2px solid var(--c3);outline-offset:2px}
+.primary{
+  background:linear-gradient(180deg,var(--c4),#DE6A2C);border-color:#F79A5E;color:#20130A;
+}
+.primary:hover:not(:disabled){background:linear-gradient(180deg,#FF8F4B,var(--c4));border-color:#FFB183}
+.samples{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px;align-items:center}
+.samples .lbl{font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);margin-right:2px}
+.chip{
+  font-family:var(--mono);font-size:12px;padding:5px 11px;border-radius:999px;
+  background:transparent;border:1px dashed var(--edge);color:var(--dim);
+}
+.chip:hover{color:var(--paper);border-style:solid;background:var(--panel-2)}
+
+/* ---------- stage rail ---------- */
+.rail{display:flex;gap:8px;margin-top:22px;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin}
+.step{
+  flex:1 0 auto;min-width:118px;border:1px solid var(--edge);border-radius:11px;
+  padding:10px 12px;background:var(--panel);opacity:.4;transition:opacity .3s,border-color .3s,background .3s;
+}
+.step.on{opacity:1;border-color:var(--c3);background:var(--panel-2)}
+.step.done{opacity:.85;border-color:#3D5A48}
+.step .n{font-family:var(--mono);font-size:11px;letter-spacing:.18em;color:var(--dim)}
+.step .t{font-family:var(--display);font-weight:700;font-size:14px;letter-spacing:-.01em;margin-top:2px}
+.step.done .n{color:var(--gain)}
+
+/* ---------- frequency table ---------- */
+.rows{display:flex;flex-direction:column;gap:6px}
+.row{
+  display:grid;grid-template-columns:44px 1fr 54px 118px;gap:10px;align-items:center;
+  opacity:0;transform:translateY(6px);transition:opacity .3s,transform .3s;
+}
+.row.in{opacity:1;transform:translateY(0)}
+.row.flip{transition:transform .6s cubic-bezier(.2,.8,.2,1),opacity .3s}
+.glyph{
+  font-family:var(--mono);font-weight:700;font-size:15px;text-align:center;
+  padding:5px 0;border-radius:8px;background:var(--panel-2);border:1px solid var(--edge);
+  color:var(--paper);
+}
+.track{height:22px;background:#111827;border-radius:6px;overflow:hidden;border:1px solid #26314C}
+.fill{height:100%;width:0;border-radius:5px;transition:width .55s cubic-bezier(.2,.8,.2,1)}
+.count{font-family:var(--mono);font-size:13px;color:var(--dim);text-align:right}
+.code{
+  font-family:var(--mono);font-size:12.5px;letter-spacing:.06em;text-align:right;
+  color:var(--paper);opacity:0;transition:opacity .35s;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.code.in{opacity:1}
+.code .len{color:var(--dim);font-size:10.5px;margin-left:6px}
+.hdr{
+  display:grid;grid-template-columns:44px 1fr 54px 118px;gap:10px;
+  font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);
+  margin-bottom:9px;
+}
+.hdr span:nth-child(3),.hdr span:nth-child(4){text-align:right}
+
+/* ---------- merge queue ---------- */
+.queue{display:flex;flex-wrap:wrap;gap:8px;min-height:60px;align-items:center}
+.qnode{
+  display:flex;flex-direction:column;align-items:center;gap:1px;
+  padding:7px 11px;border-radius:10px;background:var(--panel-2);border:1px solid var(--edge);
+  font-family:var(--mono);transition:transform .3s,box-shadow .3s,border-color .3s,opacity .3s;
+}
+.qnode .lbl{font-size:13px;font-weight:700}
+.qnode .w{font-size:11px;color:var(--dim)}
+.qnode.picked{border-color:var(--c5);box-shadow:0 0 0 3px rgba(240,82,90,.22);transform:translateY(-4px)}
+.qnode.gone{opacity:0;transform:scale(.6)}
+.qnode.born{animation:pop .42s cubic-bezier(.2,.9,.3,1.2)}
+.qnode.internal{border-style:dashed;color:var(--c3)}
+@keyframes pop{from{opacity:0;transform:scale(.5) translateY(10px)}to{opacity:1;transform:none}}
+.merge-log{font-family:var(--mono);font-size:12.5px;color:var(--dim);margin-top:14px;min-height:20px}
+.merge-log b{color:var(--c3);font-weight:700}
+
+/* ---------- tree ---------- */
+.tree-scroll{overflow-x:auto;overflow-y:hidden;padding-bottom:8px}
+svg .lnk{stroke:var(--edge);stroke-width:1.6;opacity:0;transition:opacity .4s}
+svg .lnk.in{opacity:1}
+svg .blab{font-family:var(--mono);font-size:11px;fill:var(--dim);opacity:0;transition:opacity .4s}
+svg .blab.in{opacity:1}
+svg .nd{opacity:0;transition:opacity .4s,transform .4s}
+svg .nd.in{opacity:1}
+svg .nd text{font-family:var(--mono);font-size:12px;font-weight:700;text-anchor:middle;dominant-baseline:central}
+
+.tabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
+.tab{padding:7px 14px;font-size:13px}
+.tab.on{background:var(--c1);border-color:#7C98F0;color:#fff}
+
+/* ---------- file lab ---------- */
+.flab-top{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+#flChips{margin-top:0}
+.fchip{font-family:var(--mono);font-size:12px;padding:5px 11px;border-radius:999px;background:transparent;border:1px dashed var(--edge);color:var(--dim)}
+.fchip:hover{color:var(--paper);border-style:solid;background:var(--panel-2)}
+.fchip.on{color:var(--paper);border-style:solid;border-color:var(--c3);background:var(--panel-2)}
+.upl{font-size:13px;font-weight:600;padding:8px 14px;border-radius:10px;border:1px solid var(--c2);color:var(--c2);cursor:pointer}
+.upl:hover{background:rgba(47,182,196,.12)}
+.upl input{display:none}
+.badge{font-family:var(--mono);font-size:11px;padding:4px 10px;border-radius:999px;background:var(--panel-2);border:1px solid var(--edge);color:var(--c3)}
+.shead{font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);margin:24px 0 10px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.shead .r{letter-spacing:0;text-transform:none;font-size:11.5px}
+.sl{display:block;margin-top:14px;font-size:13px;color:var(--dim)}
+.sl b{color:var(--paper);font-family:var(--mono)}
+input[type=range]{width:100%;accent-color:var(--c3);margin:6px 0 0}
+.tab.sm{padding:5px 11px;font-size:12px}
+.dump{font-family:var(--mono);font-size:12px;background:#111827;border:1px solid #26314C;border-radius:10px;padding:10px;max-height:270px;overflow:auto;line-height:1.7}
+.dump.hex{display:grid;grid-template-columns:repeat(16,1fr)}
+.dump.bin{display:grid;grid-template-columns:repeat(auto-fill,minmax(70px,1fr))}
+.dump.txt{display:grid;grid-template-columns:repeat(auto-fill,minmax(20px,1fr))}
+.dump.huf{display:flex;flex-wrap:wrap;gap:3px 6px}
+.bt{padding:0 2px;border-radius:4px;text-align:center;cursor:pointer;transition:opacity .2s}
+.bt:hover{background:rgba(255,255,255,.1)}
+.bt.sel{outline:2px solid var(--paper);background:rgba(255,255,255,.12)}
+.hist{display:flex;align-items:flex-end;height:130px;background:#111827;border:1px solid #26314C;border-radius:10px;padding:8px 6px 0;touch-action:pan-y;cursor:crosshair}
+.hb{flex:1 1 0;min-width:1px;border-radius:1px 1px 0 0}
+.hb.sel{outline:1px solid var(--paper);filter:brightness(1.5)}
+.readout{font-family:var(--mono);font-size:12.5px;color:var(--dim);margin-top:10px;min-height:20px}
+.readout b{color:var(--c3)}
+.gr{display:grid;grid-template-columns:130px 1fr 96px;gap:10px;align-items:center;font-family:var(--mono);font-size:12px;color:var(--dim);margin-bottom:8px}
+.gr .v{text-align:right;color:var(--paper)}
+.cmp-row{display:grid;grid-template-columns:minmax(110px,1.1fr) 3fr 52px;gap:10px;align-items:center;cursor:pointer;padding:5px 8px;border-radius:9px;border:1px solid transparent;font-size:13px}
+.cmp-row:hover{background:var(--panel-2)}
+.cmp-row.on{border-color:var(--c3)}
+.cmp-row:focus-visible{outline:2px solid var(--c3)}
+@media (max-width:620px){
+  .dump.hex{grid-template-columns:repeat(8,1fr)}
+  .gr{grid-template-columns:92px 1fr 70px}
+}
+
+/* ---------- navigation + wayfinding ---------- */
+#cLz{--acc:var(--c5)}#cArc{--acc:var(--c4)}#cIn{--acc:var(--c1)}#cFreq{--acc:var(--c2)}#cMerge{--acc:var(--c3)}#cTree{--acc:var(--c4)}#cOut{--acc:var(--gain)}#cFile{--acc:var(--c5)}
+.no{display:inline-block;font-family:var(--mono);font-size:11px;font-weight:700;letter-spacing:.04em;padding:3px 8px;border-radius:6px;background:var(--acc,var(--edge));color:#141B2D;margin-right:10px;vertical-align:3px}
+.snav{position:sticky;top:0;z-index:20;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -20px;padding:10px 20px;background:rgba(20,27,45,.9);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-bottom:1px solid var(--edge)}
+.snav::-webkit-scrollbar{display:none}
+.snav a{flex:0 0 auto;font-size:14px;font-weight:600;color:var(--dim);text-decoration:none;padding:8px 14px;border-radius:999px;border:1px solid transparent}
+.snav a:hover{color:var(--paper);background:var(--panel-2)}
+.snav a.on{color:var(--paper);background:var(--panel-2);border-color:var(--c3)}
+.snav a.off{opacity:.35;pointer-events:none}
+.snav a:focus-visible{outline:2px solid var(--c3);outline-offset:2px}
+.totop{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));width:46px;height:46px;padding:0;border-radius:50%;font-size:20px;z-index:30;opacity:0;pointer-events:none;transition:opacity .25s;box-shadow:0 6px 18px rgba(0,0,0,.4)}
+.totop.show{opacity:1;pointer-events:auto}
+.dump{font-size:13px}
+.readout{font-size:13px}
+@media (max-width:620px){
+  button,.upl{min-height:42px}
+  .wrap{padding-top:22px}
+}
+
+/* ---------- arena ---------- */
+#cArena{--acc:var(--c2)}
+.arctl{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-bottom:14px}
+.arctl label{display:flex;flex-direction:column;gap:5px;font-size:11px;color:var(--dim);font-family:var(--mono);letter-spacing:.08em;text-transform:uppercase}
+.arctl select{font-family:var(--body);font-size:14px;text-transform:none;letter-spacing:0;background:#111827;color:var(--paper);border:1px solid var(--edge);border-radius:9px;padding:9px 10px;min-height:40px}
+.arctl .ck{flex-direction:row;align-items:center;gap:8px;text-transform:none;letter-spacing:0;font-family:var(--body);font-size:14px;color:var(--paper);min-height:40px}
+.ar-prog{margin:14px 0 4px}
+#arRes{margin-top:10px}
+.ar-row{display:grid;grid-template-columns:minmax(150px,1.3fr) 3fr 96px 58px 64px;gap:10px;align-items:center;padding:6px 8px;border-radius:9px;border:1px solid transparent;font-size:13.5px}
+.ar-row .num{font-family:var(--mono);font-size:12.5px;text-align:right;color:var(--dim)}
+.ar-row.best{border-color:var(--gain);background:rgba(79,217,160,.08)}
+.ar-row.ref{border-style:dashed;border-color:var(--edge)}
+.lzv{display:flex;flex-wrap:wrap;gap:3px;font-family:var(--mono);font-size:13px;background:#111827;border:1px solid #26314C;border-radius:10px;padding:10px;max-height:240px;overflow:auto}
+.lt{padding:1px 4px;color:var(--dim);border-radius:4px;min-width:15px;text-align:center}
+.mt{padding:1px 7px;border-radius:5px;color:#141B2D;font-weight:700;cursor:pointer}
+.mt:hover{filter:brightness(1.2)}
+.oc-row{display:grid;grid-template-columns:minmax(120px,2fr) 90px 130px 30px auto;gap:10px;align-items:center;padding:7px 8px;border-bottom:1px solid var(--edge);font-size:13.5px}
+.oc-row .num{font-family:var(--mono);font-size:12.5px;text-align:right;color:var(--dim)}
+.oc-row .act{display:flex;gap:6px}
+@media (max-width:620px){.oc-row{grid-template-columns:1fr 30px;row-gap:6px}.oc-row .hm,.oc-row .num:nth-child(2){display:none}.oc-row .act{grid-column:1/-1}}
+@media (max-width:620px){.ar-row{grid-template-columns:110px 1fr 56px}.ar-row .hm{display:none}}
+
+/* ---------- tour ---------- */
+.brand{display:flex;justify-content:space-between;align-items:center}
+.tour{position:fixed;inset:0;z-index:100}
+.tour.nt{background:rgba(8,12,22,.82)}
+.tour-spot{position:fixed;border-radius:12px;box-shadow:0 0 0 9999px rgba(8,12,22,.82),0 0 0 2px var(--c3);transition:left .25s,top .25s,width .25s,height .25s;pointer-events:none}
+.tour.nt .tour-spot{display:none}
+.tour-card{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom,0px));width:min(440px,calc(100vw - 24px));background:var(--panel);border:1px solid var(--c3);border-radius:16px;padding:16px;box-shadow:0 12px 40px rgba(0,0,0,.55)}
+.tour-card h3{font-family:var(--display);font-size:19px;margin:8px 0 6px}
+.tour-card p{margin:0 0 12px;font-size:15px;line-height:1.55;color:var(--paper)}
+.tour-top{display:flex;justify-content:space-between;align-items:center}
+.tour-x{background:none;border:0;color:var(--dim);text-decoration:underline;font-size:14px;padding:6px 4px;min-height:0;cursor:pointer}
+.tour-x:hover{color:var(--paper)}
+.tour-dots{display:flex;gap:6px;justify-content:center;margin:0 0 14px;flex-wrap:wrap}
+.tour-dots button{width:9px;height:9px;min-height:0;padding:0;border-radius:50%;border:0;background:var(--edge);cursor:pointer}
+.tour-dots button.on{background:var(--c3);width:22px;border-radius:5px}
+.tour-btns{display:flex;justify-content:space-between;gap:10px}
+.tour-btns button{flex:1}
+@media (prefers-reduced-motion:reduce){.tour-spot{transition:none}}
+
+/* ---------- lessons ---------- */
+.brand{font-family:var(--mono);font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:var(--dim);padding:6px 0 10px}
+.hero{padding:18px 0 8px}
+.hero h1{font-family:var(--display);font-weight:800;font-size:clamp(30px,6vw,46px);line-height:1.05;margin:8px 0 12px}
+.path{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin:22px 0}
+.pcard{text-align:left;display:block;padding:16px;border-radius:14px;background:var(--panel);border:1px solid var(--edge);color:var(--paper);cursor:pointer;font-family:var(--body)}
+.pcard:hover{border-color:var(--c3);background:var(--panel-2)}
+.pcard h3{font-family:var(--display);font-size:18px;margin:10px 0 6px}
+.pcard p{margin:0 0 8px;color:var(--dim);font-size:14px;line-height:1.5}
+.pcard small{font-family:var(--mono);font-size:11.5px;color:var(--c2)}
+.pcard .no,.unit .no{background:var(--c3)}
+.why{background:rgba(125,165,255,.08);border-left:3px solid var(--c3);border-radius:0 10px 10px 0;padding:11px 14px;margin:0 0 16px;font-size:14.5px;line-height:1.55;color:var(--paper)}
+.why b{color:var(--paper)}
+.hint{font-size:13.5px;color:var(--dim);margin:8px 0 10px;line-height:1.5}
+.hint.r{font-family:var(--mono);font-size:12px}
+.unit{border:1px solid var(--edge);border-radius:12px;margin-top:14px;background:rgba(255,255,255,.015)}
+.unit>summary{list-style:none;cursor:pointer;padding:13px 14px;font-weight:700;font-size:15.5px;display:flex;align-items:center;flex-wrap:wrap;gap:4px 0}
+.unit>summary::-webkit-details-marker{display:none}
+.unit>summary::after{content:"+";margin-left:auto;color:var(--dim);font-family:var(--mono);font-size:18px;padding-left:12px}
+.unit[open]>summary::after{content:"–"}
+.unit>summary small{flex:1 1 100%;font-weight:400;font-size:13px;color:var(--dim);margin:2px 0 0 38px}
+.unit>summary:focus-visible{outline:2px solid var(--c3);border-radius:12px}
+.unit .ub{padding:2px 14px 14px}
+.gloss{margin:0}
+.gloss dt{font-weight:700;margin-top:10px;font-size:14.5px}
+.gloss dd{margin:2px 0 0;color:var(--dim);font-size:14px;line-height:1.5}
+.next{display:flex;justify-content:space-between;gap:10px;margin:26px 0 10px;flex-wrap:wrap}
+.presets{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.legend{font-size:13.5px;color:var(--dim);margin:0 0 12px;line-height:2}
+.legend .lt{background:#111827;border-radius:4px;padding:1px 6px}
+.legend .mt{display:inline-block}
+.job{display:flex;align-items:center;gap:10px;flex-wrap:wrap;position:sticky;top:58px;z-index:19;padding:8px 12px;margin-top:12px;background:rgba(28,39,64,.96);border:1px solid var(--edge);border-radius:10px;font-size:13.5px}
+.job .jobtxt{flex:1 1 200px;min-width:0;display:flex;gap:8px;align-items:baseline;color:var(--dim)}
+.job .jobtxt span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.job .ar-prog{width:150px;margin:0}
+body[data-view="home"] .job,body[data-view="huff"] .job,body[data-view="lz"] .job{display:none}
+.ar-row.hdr{font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);margin-top:16px;padding-bottom:2px}
+#arRes:empty::before,#acRes:empty::before,#ocRes:empty::before{content:"Nothing here yet.";display:block;padding:10px 8px;color:var(--dim);font-size:13.5px}
+html{scroll-padding-top:calc(120px + env(safe-area-inset-top,0px))}
+body.touring .job{display:none}
+#arCancel:disabled{display:none}
+@media (max-width:620px){.unit>summary small{margin-left:0}.job{flex-wrap:nowrap;gap:8px;padding:7px 10px}.job .jobtxt{flex:1 1 0}.job .ar-prog{width:70px;flex:0 0 70px}}
+
+/* ---------- result ---------- */
+.bars{display:flex;flex-direction:column;gap:16px}
+.barblock .cap{
+  display:flex;justify-content:space-between;align-items:baseline;gap:12px;
+  font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);margin-bottom:6px;
+}
+.barblock .cap b{font-size:14px;letter-spacing:-.01em;text-transform:none;color:var(--paper)}
+.gutter{width:100%;background:#111827;border-radius:8px;border:1px solid #26314C;padding:3px}
+.seg-bar{display:flex;height:34px;width:100%;gap:1.5px;transition:width .9s cubic-bezier(.2,.8,.2,1)}
+.seg{border-radius:3px;min-width:1px;position:relative}
+.seg[data-w]:hover{filter:brightness(1.3)}
+
+.verdict{
+  display:flex;flex-wrap:wrap;gap:10px;margin-top:20px;align-items:stretch;
+}
+.big{
+  flex:1 1 170px;background:var(--panel-2);border:1px solid var(--edge);border-radius:12px;padding:14px 16px;
+}
+.big b{display:block;font-family:var(--mono);font-size:27px;font-weight:700;letter-spacing:-.03em;line-height:1.1}
+.big span{display:block;font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);margin-top:4px}
+.big.win{border-color:rgba(79,217,160,.5);background:linear-gradient(180deg,rgba(79,217,160,.12),transparent),var(--panel-2)}
+.big.win b{color:var(--gain)}
+.big.loss{border-color:rgba(240,82,90,.5)}
+.big.loss b{color:var(--c5)}
+
+.stream{
+  font-family:var(--mono);font-size:12px;line-height:1.75;word-break:break-all;
+  background:#111827;border:1px solid #26314C;border-radius:10px;padding:12px;margin-top:16px;
+  max-height:190px;overflow-y:auto;
+}
+.stream .bg{padding:1px 0;border-radius:2px}
+.trunc{color:var(--dim);font-style:italic;display:block;margin-top:8px}
+.footnote{color:var(--dim);font-size:12.5px;margin-top:14px;border-top:1px solid var(--edge);padding-top:12px}
+.footnote code{font-family:var(--mono);color:var(--c3);font-size:12px}
+
+.hidden{display:none}
+.empty{color:var(--dim);font-family:var(--mono);font-size:13px}
+
+@media (max-width:620px){
+  .row,.hdr{grid-template-columns:38px 1fr 42px 86px;gap:7px}
+  .code{font-size:11px}
+  .card{padding:16px}
+  textarea{font-size:16px}
+}
+@media (prefers-reduced-motion:reduce){
+  *{transition-duration:.01ms !important;animation-duration:.01ms !important}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="brand"><span>Compression Lab</span><button class="fchip" data-tour>? Take the tour</button></div>
+  <nav class="snav" aria-label="Lessons">
+    <a href="#" data-view="home">Start</a>
+    <a href="#" data-view="huff">1 Huffman</a>
+    <a href="#" data-view="files">2 Files</a>
+    <a href="#" data-view="cmp">3 Compare</a>
+    <a href="#" data-view="arc">4 Archives</a>
+    <a href="#" data-view="lz">5 LZ77</a>
+  </nav>
+  <div class="job" id="job">
+    <div class="jobtxt"><span class="lbl">File</span><span id="arStat"></span></div>
+    <div class="track ar-prog hidden" id="arProg"><div class="fill" id="arFill" style="background:var(--c2)"></div></div>
+    <button class="fchip" data-go="files">Change file</button>
+    <button class="fchip" id="arCancel" disabled>Cancel</button>
+  </div>
+
+  <section class="view" id="v-home">
+    <div class="hero">
+      <div class="eyebrow">Interactive &middot; hands-on &middot; works offline</div>
+      <h1>See how compression really works</h1>
+      <p class="sub">Five short lessons. Each is one idea on one screen, with something to click. Go in order, or jump to what you’re curious about. Your files never leave your device.</p>
+      <div class="controls"><button class="primary" data-go="huff">Start lesson 1 &rarr;</button><button data-tour>Take the 2-minute tour</button></div>
+    </div>
+    <div class="path">
+      <button class="pcard" data-go="huff"><span class="no">1</span><h3>Huffman coding</h3><p>Common letters get short codes. Watch a code tree build itself.</p><small>About 5 minutes</small></button>
+      <button class="pcard" data-go="files"><span class="no">2</span><h3>Your files</h3><p>Open any file as raw bytes and see how much Huffman alone can save.</p><small>About 5 minutes</small></button>
+      <button class="pcard" data-go="cmp"><span class="no">3</span><h3>Compare methods</h3><p>Run 8 real compressors on one file. See which wins, and why.</p><small>About 5 minutes</small></button>
+      <button class="pcard" data-go="arc"><span class="no">4</span><h3>Archives</h3><p>Pack many files into one solid archive, like WinRAR. Download a real zip.</p><small>About 5 minutes</small></button>
+      <button class="pcard" data-go="lz"><span class="no">5</span><h3>LZ77 microscope</h3><p>Watch repeated text get replaced by “copy from earlier” pointers.</p><small>About 3 minutes</small></button>
+    </div>
+    <details class="unit"><summary><span class="no">?</span>Words you’ll see<small>Plain-English meanings</small></summary><div class="ub"><dl class="gloss">
+      <dt>Bit and byte</dt><dd>A bit is a 0 or a 1. A byte is 8 bits, enough for one letter.</dd>
+      <dt>Frequency</dt><dd>How many times something appears.</dd>
+      <dt>Entropy</dt><dd>The best possible average bits per byte if you only know how common each byte is. Huffman gets close to it.</dd>
+      <dt>Literal</dt><dd>A byte stored as it is.</dd>
+      <dt>Match</dt><dd>“Copy N bytes from D bytes ago”, used instead of writing a repeat out again.</dd>
+      <dt>Dictionary (window)</dt><dd>How far back the compressor looks for repeats. Bigger finds more.</dd>
+      <dt>Filter</dt><dd>A reversible step before compressing that makes data easier to squeeze, like storing the difference between neighbouring pixels.</dd>
+      <dt>Solid archive</dt><dd>Many files compressed as one block, so later files can reuse patterns from earlier ones.</dd>
+      <dt>Context model</dt><dd>Predicts the next byte from the bytes before it. Good predictions cost very few bits.</dd>
+      <dt>Range coder</dt><dd>Turns predictions into bits using fractions of a bit per symbol. It is what 7-Zip’s LZMA uses.</dd>
+    </dl></div></details>
+    <details class="unit"><summary><span class="no">?</span>Is my file uploaded anywhere?<small>No</small></summary><div class="ub"><p class="hint" style="margin:0">Everything runs in this page, on your device. Nothing is sent to a server, so it keeps working offline once loaded.</p></div></details>
+  </section>
+
+  <section class="view hidden" id="v-huff">
+    <header class="masthead">
+    <div class="eyebrow">Huffman coding &middot; interactive</div>
+    <h1>Frequent letters<br>get shorter codes<span class="bits">01</span></h1>
+    <p class="sub">Type anything. Every character normally costs a fixed 8 bits. Huffman gives the common ones 2&ndash;3 bits and pushes the cost onto the rare ones. Watch it happen.</p>
+  </header>
+
+  <!-- INPUT -->
+  <section class="card" id="cIn">
+    <div class="card-head">
+      <h2 class="card-title"><span class="no">01</span>Your text</h2>
+      <p class="card-note">Sizes update as you type</p>
+    </div>
+    <p class="why"><b>What you’re seeing:</b> Normally a computer spends 8 bits on every character. The <b>bits</b> counter is that starting cost. Type something, or pick an example, then press <b>Compress</b>.</p>
+    <textarea id="input" spellcheck="false" aria-label="Text to compress"></textarea>
+
+    <div class="meter">
+      <div class="stat"><b id="mChars">0</b><span>characters</span></div>
+      <div class="stat"><b id="mBytes">0</b><span>bytes</span></div>
+      <div class="stat"><b id="mBits">0</b><span>bits</span></div>
+      <div class="stat"><b id="mUniq">0</b><span>unique</span></div>
+    </div>
+
+    <div class="controls">
+      <button class="primary" id="run">Compress</button>
+      <button id="skip" disabled>Skip animation</button>
+      <button id="reset">Clear</button>
+    </div>
+
+    <div class="samples">
+      <span class="lbl">Try</span>
+      <button class="chip" data-s="pangram">pangram</button>
+      <button class="chip" data-s="repeat">very repetitive</button>
+      <button class="chip" data-s="prose">a paragraph</button>
+      <button class="chip" data-s="dna">DNA sequence</button>
+    </div>
+  </section>
+
+  <!-- STAGE RAIL -->
+  <div class="rail" id="rail">
+    <div class="step" data-k="0"><div class="n">01</div><div class="t">Scan</div></div>
+    <div class="step" data-k="1"><div class="n">02</div><div class="t">Rank by heat</div></div>
+    <div class="step" data-k="2"><div class="n">03</div><div class="t">Merge pairs</div></div>
+    <div class="step" data-k="3"><div class="n">04</div><div class="t">Read codes</div></div>
+    <div class="step" data-k="4"><div class="n">05</div><div class="t">Encode</div></div>
+  </div>
+
+  <!-- FREQUENCY -->
+  <section class="card hidden" id="cFreq">
+    <div class="card-head">
+      <h2 class="card-title"><span class="no">02</span>Character frequency</h2>
+      <p class="card-note" id="freqNote">Counting every character</p>
+    </div>
+    <p class="why"><b>What you’re seeing:</b> We count how often each character appears. Hot colours are common characters. They will get the <b>shortest</b> codes.</p>
+    <div class="hdr"><span>char</span><span>frequency</span><span>count</span><span>code</span></div>
+    <div class="rows" id="rows"></div>
+  </section>
+
+  <!-- MERGE -->
+  <section class="card hidden" id="cMerge">
+    <div class="card-head">
+      <h2 class="card-title"><span class="no">03</span>Building the tree</h2>
+      <p class="card-note">Take the two lightest nodes, join them, put the parent back</p>
+    </div>
+    <p class="why"><b>What you’re seeing:</b> Repeat three things: take the two rarest items, join them into one, put the new item back. When only one is left, that’s the top of the tree.</p>
+    <div class="queue" id="queue"></div>
+    <div class="merge-log" id="mlog" aria-live="polite"></div>
+  </section>
+
+  <!-- TREE -->
+  <section class="card hidden" id="cTree">
+    <div class="card-head">
+      <h2 class="card-title"><span class="no">04</span>The code tree</h2>
+      <p class="card-note">Left branch = 0, right branch = 1. A character’s code is its path from the top.</p>
+    </div>
+    <p class="why"><b>What you’re seeing:</b> Walk from the top down to a letter. Left is 0, right is 1. The path you walked is that letter’s code. Rare letters sit deeper, so their codes are longer.</p>
+    <div class="tabs" role="tablist">
+      <button class="tab on" id="tabA" role="tab" aria-selected="true">Current Style</button>
+      <button class="tab" id="tabB" role="tab" aria-selected="false">Proakis Style</button>
+    </div>
+    <div class="tree-scroll" id="wrapA"><svg id="tree" height="300"></svg></div>
+    <div class="tree-scroll hidden" id="wrapB"><svg id="tree2" height="300"></svg></div>
+  </section>
+
+  <!-- RESULT -->
+  <section class="card hidden" id="cOut">
+    <div class="card-head">
+      <h2 class="card-title"><span class="no">05</span>Before and after</h2>
+      <p class="card-note">Same scale. Each block is one character’s total share of the stream.</p>
+    </div>
+    <p class="why"><b>What you’re seeing:</b> The same message at two sizes. The Huffman bar is shorter when some letters are much more common than others.</p>
+
+    <div class="bars">
+      <div class="barblock">
+        <div class="cap"><span>Standard UTF-8 &mdash; 8 bits per plain character</span><b id="capOrig">&mdash;</b></div>
+        <div class="gutter"><div class="seg-bar" id="barOrig" style="width:100%"></div></div>
+      </div>
+      <div class="barblock">
+        <div class="cap"><span>Huffman coded</span><b id="capNew">&mdash;</b></div>
+        <div class="gutter"><div class="seg-bar" id="barNew" style="width:100%"></div></div>
+      </div>
+    </div>
+
+    <div class="verdict">
+      <div class="big"><b id="oOrig">&mdash;</b><span>original bytes</span></div>
+      <div class="big"><b id="oNew">&mdash;</b><span>encoded bytes</span></div>
+      <div class="big" id="boxSaved"><b id="oSaved">&mdash;</b><span>space saved</span></div>
+      <div class="big"><b id="oAvg">&mdash;</b><span>avg bits / char</span></div>
+    </div>
+
+    <div class="stream" id="stream"></div>
+    <p class="footnote" id="foot"></p>
+  </section>
+
+  
+    <div class="next"><button data-go="home">&larr; Start</button><button class="primary" data-go="files">Next: Your files &rarr;</button></div>
+  </section>
+
+  <section class="view hidden" id="v-files">
+  <section class="card" id="cFile">
+    <div class="card-head">
+      <h2 class="card-title"><span class="no">2</span>Your files</h2>
+      <p class="card-note">Four small steps. Open or close each one.</p>
+    </div>
+    <p class="why"><b>The idea:</b> every file, whether a photo, a PDF or a story, is just a long list of numbers from 0 to 255. Compression is about finding patterns in those numbers.</p>
+
+    <details class="unit" open><summary><span class="no">1</span>Pick a file<small>Use a sample, or drop in your own. No size limit.</small></summary><div class="ub">
+      <div class="flab-top">
+        <div class="samples" id="flChips"></div>
+        <label class="upl">Upload files<input type="file" id="flFile" multiple></label>
+      </div>
+      <div class="samples"><span class="badge" id="flBadge">&mdash;</span><button class="fchip" id="flTree" disabled>Show its tree in lesson 1</button></div>
+      <div class="meter">
+        <div class="stat"><b id="flSize">0</b><span>bytes analysed</span></div>
+        <div class="stat"><b id="flH">0</b><span>entropy bits/byte</span></div>
+        <div class="stat"><b id="flHuf">0</b><span>huffman bits/byte</span></div>
+        <div class="stat"><b id="flNet">0</b><span>net saved</span></div>
+      </div>
+      <p class="hint">Entropy is the best any frequency-based method could do. Huffman gets close. Normal storage is 8 bits per byte.</p>
+      <label class="sl">Analyse the first <b id="flLimLbl">0</b> bytes<input type="range" id="flLimit" min="1" max="1" value="1"></label>
+    </div></details>
+
+    <details class="unit" open><summary><span class="no">2</span>Look at the raw bytes<small>Hex, binary, text, or the Huffman bits.</small></summary><div class="ub">
+      <p class="hint">Tap a byte to light up every copy of it. Colour shows how common that byte is: warm is common, cool is rare.</p>
+      <div class="tabs" id="flViews">
+        <button class="tab sm on" data-v="hex">Hex</button>
+        <button class="tab sm" data-v="bin">Binary</button>
+        <button class="tab sm" data-v="txt">Text</button>
+        <button class="tab sm" data-v="huf">Huffman codes</button>
+      </div>
+      <div class="dump hex" id="dump"></div>
+      <p class="hint" id="flWin"></p>
+      <label class="sl">Scroll through the file<input type="range" id="flOff" min="0" max="0" step="16" value="0"></label>
+    </div></details>
+
+    <details class="unit" open><summary><span class="no">3</span>Count the byte values<small>Which bytes are common, and which never appear?</small></summary><div class="ub">
+      <p class="hint">One bar per byte value, 0 to 255. A few tall bars means lots of room to compress. A flat chart means almost none. Drag across it to inspect.</p>
+      <div class="tabs" id="flSorts">
+        <button class="tab sm on" data-sort="val">By byte value</button>
+        <button class="tab sm" data-sort="freq">By frequency</button>
+      </div>
+      <div class="hist" id="hist" aria-label="Byte frequency histogram"></div>
+      <p class="hint" id="flAxis" style="margin:6px 0 0"></p>
+      <div class="readout" id="flRead"></div>
+    </div></details>
+
+    <details class="unit" open><summary><span class="no">4</span>See how small Huffman gets it<small>And how that compares with your other files.</small></summary><div class="ub">
+      <div id="flGauge"></div>
+      <p class="footnote" id="flNote"></p>
+      <p class="hint">All files compared. Bars show size after Huffman plus its code table, as a share of the original. Tap one to switch to it.</p>
+      <div id="flCmp"></div>
+      <p class="footnote">Huffman only counts how often each byte appears. It ignores order, so it can’t spot repeated phrases or smooth pixel gradients. That’s why zip and PNG add a pattern-finding step first.</p>
+    </div></details>
+  </section>
+    <div class="next"><button data-go="huff">&larr; Lesson 1</button><button class="primary" data-go="cmp">Next: Compare methods &rarr;</button></div>
+  </section>
+
+  <section class="view hidden" id="v-cmp">
+  <section class="card" id="cArena">
+    <div class="card-head">
+      <h2 class="card-title"><span class="no">3</span>Compare methods</h2>
+      <p class="card-note">Same file, eight different compressors</p>
+    </div>
+    <p class="why"><b>The idea:</b> each method makes a different bet about what repeats. Pick a preset and press <b>Run</b>. Bars show size as a share of the original, so <b>shorter is better</b>. A ✓ means the result was decoded back and checked.</p>
+    <div class="presets"><span class="lbl">Preset</span>
+      <button class="tab sm" data-pre="quick">Quick</button>
+      <button class="tab sm on" data-pre="bal">Balanced</button>
+      <button class="tab sm" data-pre="max">Maximum</button>
+    </div>
+    <p class="hint" id="preHint"></p>
+    <details class="unit"><summary><span class="no">+</span>Advanced settings<small>Filter, dictionary size, effort</small></summary><div class="ub"><div class="arctl">
+      <label>Pre-filter<select id="arFilter"><option value="auto">Auto (best of 4)</option><option value="0">None</option><option value="1">Delta-1</option><option value="3">Delta-3 (RGB)</option><option value="4">Delta-4 (RGBA)</option><option value="9">x86 (exe/dll)</option></select></label>
+      <label>Dictionary<select id="arWin"><option value="15">32 KB (zip)</option><option value="18">256 KB</option><option value="21" selected>2 MB</option><option value="24">16 MB (WinRAR-style)</option></select></label>
+      <label>Effort<select id="arEff"><option value="8" data-lazy="0">Fast</option><option value="48" data-lazy="1" selected>Normal</option><option value="512" data-lazy="1">Maximum</option></select></label>
+      <label class="ck"><input type="checkbox" id="arCm" checked> Context mixing (slow)</label>
+      <label class="ck"><input type="checkbox" id="arBwt" checked> BWT (slow)</label>
+    </div></div></details>
+    <div class="controls"><button class="primary" id="arRun">Run all methods</button></div>
+    <div class="ar-row hdr"><div>Method</div><div>Size vs original</div><div class="num hm">Size</div><div class="num">Of original</div><div class="num hm">Time</div></div>
+    <div id="arRes"></div>
+    <p class="footnote" id="arNote"></p>
+    <details class="unit"><summary><span class="no">?</span>How each method works<small>One line each</small></summary><div class="ub"><dl class="gloss">
+      <dt>Huffman</dt><dd>Short codes for common bytes. Ignores order.</dd>
+      <dt>Run-length</dt><dd>“aaaaa” becomes “5 × a”. Only helps with long runs.</dd>
+      <dt>LZW</dt><dd>Learns phrases as it reads and sends phrase numbers (GIF).</dd>
+      <dt>LZSS</dt><dd>Replaces repeats with “copy from earlier”, with plain fixed-size pointers.</dd>
+      <dt>DEFLATE-style</dt><dd>LZSS pointers, then Huffman on everything. This is zip and gzip. Size is an estimate.</dd>
+      <dt>LZMA-style</dt><dd>Like DEFLATE but with a range coder and smarter predictions (7-Zip).</dd>
+      <dt>Context mixing</dt><dd>Predicts each bit from several contexts and blends them. Smallest, but slow.</dd>
+      <dt>BWT + MTF + Huffman</dt><dd>Reorders bytes so similar ones sit together (bzip2). Size is an estimate.</dd>
+    </dl></div></details>
+  </section>
+    <div class="next"><button data-go="files">&larr; Your files</button><button class="primary" data-go="arc">Next: Archives &rarr;</button></div>
+  </section>
+
+  <section class="view hidden" id="v-arc">
+  <section class="card" id="cArc">
+    <div class="card-head">
+      <h2 class="card-title"><span class="no">4</span>Archives</h2>
+      <p class="card-note">Many files, one block</p>
+    </div>
+    <p class="why"><b>The idea:</b> WinRAR’s big trick is the <b>solid archive</b>. Files are compressed as one block, so later files learn from earlier ones. Similar files shrink a lot. Unrelated files barely gain.</p>
+
+    <details class="unit" open><summary><span class="no">A</span>Build a solid archive<small>Uses your uploaded files, or the 8 samples if you have none.</small></summary><div class="ub">
+      <p class="hint" id="acInfo" style="margin-top:0"></p>
+      <div class="arctl"><label>Codec<select id="acCodec"><option value="cm">Context mixing (smallest)</option><option value="lzma">LZMA-style (faster)</option></select></label></div>
+      <div class="controls"><button class="primary" id="acBuild">Build solid archive</button><button id="acZip" disabled>Download .zip</button><button id="acHlz" disabled>Download solid .hlz</button></div>
+      <div id="acRes" style="margin-top:10px"></div>
+      <p class="footnote" id="acNote"></p>
+      <p class="hint">The .zip opens in WinRAR, 7-Zip and Explorer. The .hlz is this page’s own solid format, saved inside a zip.</p>
+    </div></details>
+
+    <details class="unit" open><summary><span class="no">B</span>Open an .hlz archive<small>Reopen one you saved earlier and check it.</small></summary><div class="ub">
+      <div class="controls"><label class="upl">Choose an .hlz or .hlz.zip<input type="file" id="ocFile" accept=".hlz,.zip,application/zip"></label></div>
+      <div id="ocRes"></div>
+      <p class="footnote" id="ocNote"></p>
+    </div></details>
+  </section>
+    <div class="next"><button data-go="cmp">&larr; Compare methods</button><button class="primary" data-go="lz">Next: LZ77 microscope &rarr;</button></div>
+  </section>
+
+  <section class="view hidden" id="v-lz">
+  <section class="card" id="cLz">
+    <div class="card-head">
+      <h2 class="card-title"><span class="no">5</span>LZ77 microscope</h2>
+      <p class="card-note">How repeats get replaced</p>
+    </div>
+    <p class="why"><b>The idea:</b> if a piece of text appeared a moment ago, don’t write it again. Just say “copy N bytes from D bytes back”. This one trick is at the heart of zip, WinRAR and 7-Zip.</p>
+    <div class="legend"><span class="lt">a</span> a literal byte, stored as it is &nbsp; <span class="mt" style="background:var(--c2)">←12·5</span> copy 5 bytes from 12 back. Longer copies run hotter.</div>
+    <label class="sl">Show the first <b id="lzLbl">400</b> bytes of the selected file<input type="range" id="lzN" min="64" max="2000" step="16" value="400"></label>
+    <p class="hint r" id="lzInfo" style="margin:8px 0"></p>
+    <div class="lzv" id="lzv"></div>
+    <div class="readout" id="lzRead">Tap a coloured pointer to see exactly what it copies.</div>
+    <p class="hint">Want a different file? Change it in lesson 2. Repetitive text and source code show the most pointers. Random data shows none.</p>
+  </section>
+    <div class="next"><button data-go="arc">&larr; Archives</button><button class="primary" data-go="home">Back to start</button></div>
+  </section>
+
+</div>
+
+<div class="tour hidden" id="tour" role="dialog" aria-modal="true" aria-labelledby="tTitle">
+  <div class="tour-spot" id="tSpot"></div>
+  <div class="tour-card">
+    <div class="tour-top"><span class="lbl" id="tStep"></span><button class="tour-x" id="tSkip">Skip tour</button></div>
+    <h3 id="tTitle"></h3>
+    <p id="tText"></p>
+    <div class="tour-dots" id="tDots"></div>
+    <div class="tour-btns"><button id="tBack">Back</button><button class="primary" id="tNext">Next</button></div>
+  </div>
+</div>
+
+<button class="totop" id="toTop" aria-label="Back to top">&uarr;</button>
+<script>
+(() => {
+  "use strict";
+
+  const $ = id => document.getElementById(id);
+  const input = $("input");
+  const HEAT = [[74,111,227],[47,182,196],[232,197,71],[242,128,60],[240,82,90]];
+
+  const SAMPLES = {
+    pangram: "the quick brown fox jumps over the lazy dog",
+    repeat: "aaaaaaaaaaaaaaaabbbbbbbbccccddee",
+    prose: "Compression works because language is predictable. Some letters show up again and again, while others hardly appear at all. If we spend fewer bits on the common ones, the whole message gets shorter.",
+    dna: "ATGCGATACGCTTGACGATACGATTACAGATCGGATACGCATGACGATACGCTAGCTAGCATCGATCGATCGTAGCTAGCTAACGATCG"
+  };
+
+  /* ---------- helpers ---------- */
+  let token = 0, fast = false;
+  const sleep = ms => new Promise(r => setTimeout(r, fast ? Math.min(ms, 8) : ms));
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  function heat(t){
+    t = Math.max(0, Math.min(1, t));
+    const p = t * (HEAT.length - 1);
+    const i = Math.min(Math.floor(p), HEAT.length - 2);
+    const f = p - i, a = HEAT[i], b = HEAT[i+1];
+    return `rgb(${Math.round(a[0]+(b[0]-a[0])*f)},${Math.round(a[1]+(b[1]-a[1])*f)},${Math.round(a[2]+(b[2]-a[2])*f)})`;
+  }
+
+  const SHOW = { " ": "␣", "\n": "⏎", "\t": "⇥", "\r": "⏎" };
+  const glyph = ch => SHOW[ch] || ch;
+  const enc = new TextEncoder();
+  const byteLen = s => enc.encode(s).length;
+  const fmt = n => n.toLocaleString("en-US");
+
+  /* ---------- live meter ---------- */
+  function meter(){
+    const t = input.value;
+    const chars = [...t].length;
+    $("mChars").textContent = fmt(chars);
+    $("mBytes").textContent = fmt(byteLen(t));
+    $("mBits").textContent = fmt(byteLen(t) * 8);
+    $("mUniq").textContent = fmt(new Set([...t]).size);
+    $("run").disabled = chars === 0;
+  }
+
+  /* ---------- huffman core ---------- */
+  function build(text){
+    const freq = new Map();
+    for (const ch of text) freq.set(ch, (freq.get(ch) || 0) + 1);
+
+    const syms = [...freq.entries()].sort((a,b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    let uid = 0;
+    let queue = syms.map(([ch, w]) => ({ ch, w, id: uid++ }));
+
+    const merges = [];
+    let pool = queue.slice();
+    while (pool.length > 1){
+      pool.sort((a,b) => a.w - b.w || a.id - b.id);
+      const a = pool.shift(), b = pool.shift();
+      const p = { ch: null, w: a.w + b.w, left: a, right: b, id: uid++ };
+      merges.push({ a, b, p });
+      pool.push(p);
+    }
+    const root = pool[0] || null;
+
+    const codes = new Map();
+    (function walk(n, pre){
+      if (!n) return;
+      if (n.ch !== null && n.ch !== undefined){ codes.set(n.ch, pre || "0"); return; }
+      walk(n.left, pre + "0");
+      walk(n.right, pre + "1");
+    })(root, "");
+
+    return { freq, syms, merges, root, codes };
+  }
+
+  /* ---------- stage rail ---------- */
+  function stage(k){
+    document.querySelectorAll(".step").forEach(el => {
+      const i = +el.dataset.k;
+      el.classList.toggle("on", i === k);
+      el.classList.toggle("done", i < k);
+    });
+  }
+  function railClear(){
+    document.querySelectorAll(".step").forEach(el => el.classList.remove("on","done"));
+  }
+
+  /* ---------- render: frequency rows ---------- */
+  function makeRows(order){
+    const box = $("rows");
+    box.innerHTML = "";
+    const map = new Map();
+    order.forEach(ch => {
+      const row = document.createElement("div");
+      row.className = "row";
+      row.innerHTML =
+        `<div class="glyph"></div>
+         <div class="track"><div class="fill"></div></div>
+         <div class="count">0</div>
+         <div class="code"></div>`;
+      row.querySelector(".glyph").textContent = glyph(ch);
+      box.appendChild(row);
+      map.set(ch, row);
+    });
+    return map;
+  }
+
+  /* ---------- render: tree ---------- */
+  function drawTree(root, maxW){
+    const svg = $("tree");
+    svg.innerHTML = "";
+    if (!root) return [];
+
+    let ix = 0, maxD = 0;
+    (function pos(n, d){
+      n.d = d; maxD = Math.max(maxD, d);
+      if (n.ch !== null && n.ch !== undefined){ n.px = ix++; return; }
+      pos(n.left, d+1); pos(n.right, d+1);
+      n.px = (n.left.px + n.right.px) / 2;
+    })(root, 0);
+
+    const SX = 52, SY = Math.max(46, Math.min(64, 300 / (maxD + 1)));
+    const W = Math.max(320, ix * SX + 60), H = maxD * SY + 74;
+    svg.setAttribute("width", W);
+    svg.setAttribute("height", H);
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+
+    const X = n => 30 + n.px * SX;
+    const Y = n => 32 + n.d * SY;
+    const parts = [];
+    const NS = "http://www.w3.org/2000/svg";
+
+    (function paint(n){
+      if (n.ch === null || n.ch === undefined){
+        [[n.left,"0"],[n.right,"1"]].forEach(([c, bit]) => {
+          const l = document.createElementNS(NS, "line");
+          l.setAttribute("class","lnk");
+          l.setAttribute("x1", X(n)); l.setAttribute("y1", Y(n));
+          l.setAttribute("x2", X(c)); l.setAttribute("y2", Y(c));
+          svg.appendChild(l);
+          const tx = document.createElementNS(NS,"text");
+          tx.setAttribute("class","blab");
+          tx.setAttribute("x", (X(n)+X(c))/2 + (bit === "0" ? -9 : 9));
+          tx.setAttribute("y", (Y(n)+Y(c))/2);
+          tx.textContent = bit;
+          svg.appendChild(tx);
+          parts.push({ el: l, d: c.d }, { el: tx, d: c.d });
+          paint(c);
+        });
+      }
+    })(root);
+
+    (function nodes(n){
+      const g = document.createElementNS(NS,"g");
+      g.setAttribute("class","nd");
+      const leaf = n.ch !== null && n.ch !== undefined;
+      if (leaf){
+        const r = document.createElementNS(NS,"rect");
+        r.setAttribute("x", X(n)-15); r.setAttribute("y", Y(n)-13);
+        r.setAttribute("width",30); r.setAttribute("height",26); r.setAttribute("rx",7);
+        r.setAttribute("fill", heat(n.w / maxW));
+        g.appendChild(r);
+        const t = document.createElementNS(NS,"text");
+        t.setAttribute("x", X(n)); t.setAttribute("y", Y(n));
+        t.setAttribute("fill", "#131A2A");
+        t.textContent = glyph(n.ch);
+        g.appendChild(t);
+      } else {
+        const c = document.createElementNS(NS,"circle");
+        c.setAttribute("cx", X(n)); c.setAttribute("cy", Y(n)); c.setAttribute("r", 12);
+        c.setAttribute("fill", "#1C2740");
+        c.setAttribute("stroke", "#33415F");
+        g.appendChild(c);
+        const t = document.createElementNS(NS,"text");
+        t.setAttribute("x", X(n)); t.setAttribute("y", Y(n));
+        t.setAttribute("fill", "#A9B6D6");
+        t.setAttribute("font-size","9");
+        t.textContent = n.w;
+        g.appendChild(t);
+      }
+      svg.appendChild(g);
+      parts.push({ el: g, d: n.d });
+      if (!leaf){ nodes(n.left); nodes(n.right); }
+    })(root);
+
+    return parts;
+  }
+
+  /* ---------- render: Proakis-style tree (leaves left -> root right) ---------- */
+  function drawProakis(root, maxW, codes){
+    const svg = $("tree2");
+    svg.innerHTML = "";
+    if (!root) return [];
+    const NS = "http://www.w3.org/2000/svg";
+    const isLeaf = n => n.ch !== null && n.ch !== undefined;
+    const ROW = 46, S = 92, DW = 34, TOP = 30, STUB = 76;
+
+    // pass 1: depth, leaf order (top to bottom = 0-branch first), y = midpoint of children
+    let maxD = 0, li = 0, maxLen = 1;
+    (function pass(n, d){
+      n.dd = d; maxD = Math.max(maxD, d);
+      if (isLeaf(n)){
+        n.ty = TOP + (li++) * ROW;
+        maxLen = Math.max(maxLen, (codes.get(n.ch) || "0").length);
+        return;
+      }
+      pass(n.left, d + 1); pass(n.right, d + 1);
+      n.ty = (n.left.ty + n.right.ty) / 2;
+    })(root, 0);
+
+    // pass 2: x. Leaves share one left edge; an internal node sits one column per level toward the root.
+    const codeW = Math.max(36, maxLen * 7 + 6);
+    const LX = codeW + 98;
+    (function pass(n){
+      if (isLeaf(n)){ n.tx = LX; return; }
+      n.tx = LX + (maxD - n.dd) * S;
+      pass(n.left); pass(n.right);
+    })(root);
+
+    const W = root.tx + STUB + 60, H = TOP * 2 + (li - 1) * ROW + 10;
+    svg.setAttribute("width", W);
+    svg.setAttribute("height", H);
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+
+    const parts = [];
+    const mk = (parent, tag, attrs, key, text) => {
+      const e = document.createElementNS(NS, tag);
+      for (const k in attrs) e.setAttribute(k, attrs[k]);
+      if (text !== undefined) e.textContent = text;
+      parent.appendChild(e);
+      if (key !== null) parts.push({ el: e, d: key });
+      return e;
+    };
+
+    // edges first so nodes paint on top
+    (function edges(n){
+      if (isLeaf(n)) return;
+      [[n.left, "0"], [n.right, "1"]].forEach(([c, bit]) => {
+        const xe = n.tx - DW;
+        mk(svg, "polyline", {
+          class: "lnk", fill: "none",
+          points: `${c.tx},${c.ty} ${xe},${c.ty} ${n.tx},${n.ty}`
+        }, maxD - c.dd);
+        mk(svg, "text", {
+          class: "blab", x: xe + 2, y: c.ty + (bit === "0" ? -7 : 15), "text-anchor": "middle"
+        }, maxD - c.dd, bit);
+        edges(c);
+      });
+    })(root);
+
+    // root output stub
+    const rx = isLeaf(root) ? LX : root.tx;
+    const stubEnd = rx + (isLeaf(root) ? 90 : STUB);
+    mk(svg, "line", { class: "lnk", x1: rx, y1: root.ty, x2: stubEnd, y2: root.ty }, maxD);
+    const rg = mk(svg, "g", { class: "nd" }, maxD);
+    mk(rg, "text", { x: stubEnd + 6, y: root.ty, fill: "#A9B6D6", style: "text-anchor:start;font-size:11px" }, null, root.w);
+
+    // nodes
+    (function nodes(n){
+      if (isLeaf(n)){
+        const g = mk(svg, "g", { class: "nd" }, 0);
+        mk(g, "text", { x: codeW, y: n.ty, fill: "#E9EDF7", style: "text-anchor:end;font-weight:400" }, null, codes.get(n.ch) || "0");
+        mk(g, "rect", { x: codeW + 12, y: n.ty - 13, width: 30, height: 26, rx: 7, fill: heat(n.w / maxW) }, null);
+        mk(g, "text", { x: codeW + 27, y: n.ty, fill: "#131A2A" }, null, glyph(n.ch));
+        mk(g, "text", { x: codeW + 50, y: n.ty, fill: "#A9B6D6", style: "text-anchor:start;font-size:11px;font-weight:400" }, null, n.w);
+        return;
+      }
+      const g = mk(svg, "g", { class: "nd" }, maxD - n.dd);
+      mk(g, "circle", { cx: n.tx, cy: n.ty, r: 3.5, fill: "#E8C547" }, null);
+      mk(g, "text", { x: n.tx + 7, y: n.ty - 10, fill: "#A9B6D6", style: "text-anchor:start;font-size:11px" }, null, n.w);
+      nodes(n.left); nodes(n.right);
+    })(root);
+
+    return parts;
+  }
+
+  /* ---------- the run ---------- */
+  async function run(){
+    const my = ++token;
+    const text = input.value;
+    if (!text) return;
+
+    fast = reduced;
+    $("run").disabled = true;
+    $("skip").disabled = false;
+
+    const { freq: freqOf, syms, merges, root, codes } = build(text);
+    const maxW = syms[0][1];
+    const chars = [...text].length;
+
+    ["cFreq","cMerge","cTree","cOut"].forEach(id => $(id).classList.add("hidden"));
+    railClear();
+
+    /* --- 01 scan --- */
+    stage(0);
+    $("cFreq").classList.remove("hidden");
+    $("freqNote").textContent = `${syms.length} unique characters in ${fmt(chars)}`;
+    const seen = [];
+    const mark = new Set();
+    for (const ch of text) if (!mark.has(ch)){ mark.add(ch); seen.push(ch); }
+
+    const rowMap = makeRows(seen);
+    const delay = Math.max(18, Math.min(90, 900 / seen.length));
+
+    for (const ch of seen){
+      if (my !== token) return;
+      const w = freqOf.get(ch);
+      const row = rowMap.get(ch);
+      row.classList.add("in");
+      row.querySelector(".fill").style.background = heat(w / maxW);
+      row.querySelector(".fill").style.width = (w / maxW * 100) + "%";
+      row.querySelector(".count").textContent = w;
+      await sleep(delay);
+    }
+
+    /* --- 02 rank --- */
+    await sleep(420);
+    if (my !== token) return;
+    stage(1);
+    $("freqNote").textContent = "Hottest at the top — these are the ones worth shortening";
+
+    const box = $("rows");
+    const kids = [...box.children];
+    const before = new Map(kids.map(el => [el, el.getBoundingClientRect().top]));
+    syms.forEach(([ch]) => box.appendChild(rowMap.get(ch)));
+    kids.forEach(el => {
+      const shift = before.get(el) - el.getBoundingClientRect().top;
+      if (!shift) return;
+      el.style.transition = "none";
+      el.style.transform = `translateY(${shift}px)`;
+      requestAnimationFrame(() => {
+        el.style.transition = "";
+        el.classList.add("flip");
+        el.style.transform = "";
+      });
+    });
+    await sleep(760);
+
+    /* --- 03 merge --- */
+    if (my !== token) return;
+    stage(2);
+    $("cMerge").classList.remove("hidden");
+    const q = $("queue");
+    q.innerHTML = "";
+
+    const nodeEl = (n) => {
+      const el = document.createElement("div");
+      el.className = "qnode" + (n.ch === null || n.ch === undefined ? " internal" : "");
+      const leaf = n.ch !== null && n.ch !== undefined;
+      el.innerHTML = `<div class="lbl"></div><div class="w">${n.w}</div>`;
+      el.querySelector(".lbl").textContent = leaf ? glyph(n.ch) : "•";
+      if (leaf) el.style.borderColor = heat(n.w / maxW);
+      return el;
+    };
+
+    const nodeElements = new Map(); // node.id -> element
+    const leaves = [];
+    (function seed(n){
+      if (!n) return;
+      if (n.ch !== null && n.ch !== undefined){ leaves.push(n); return; }
+      seed(n.left); seed(n.right);
+    })(root);
+    leaves.sort((a, b) => a.w - b.w || a.id - b.id);
+    for (const n of leaves){
+      const el = nodeEl(n);
+      q.appendChild(el);
+      nodeElements.set(n.id, el);
+    }
+
+    const mdelay = Math.max(60, Math.min(560, 3200 / Math.max(1, merges.length)));
+
+    if (merges.length === 0){
+      $("mlog").innerHTML = "Only one unique character, so there is nothing to merge — it gets the code <b>0</b>.";
+    }
+
+    for (const m of merges){
+      if (my !== token) return;
+      const ea = nodeElements.get(m.a.id), eb = nodeElements.get(m.b.id);
+      if (ea) ea.classList.add("picked");
+      if (eb) eb.classList.add("picked");
+      $("mlog").innerHTML = `Lightest pair: <b>${m.a.w}</b> + <b>${m.b.w}</b> &rarr; new node of weight <b>${m.p.w}</b>`;
+      await sleep(mdelay * 0.6);
+      if (my !== token) return;
+      if (ea) ea.classList.add("gone");
+      if (eb) eb.classList.add("gone");
+      await sleep(mdelay * 0.25);
+      if (my !== token) return;
+      if (ea) ea.remove();
+      if (eb) eb.remove();
+      const np = nodeEl(m.p);
+      np.classList.add("born");
+      q.appendChild(np);
+      nodeElements.set(m.p.id, np);
+      await sleep(mdelay * 0.35);
+    }
+    if (my !== token) return;
+    if (merges.length) $("mlog").innerHTML = `One node left with weight <b>${root.w}</b>. That’s the root — the tree is done.`;
+
+    /* --- 04 codes --- */
+    await sleep(380);
+    if (my !== token) return;
+    stage(3);
+    $("cTree").classList.remove("hidden");
+    const parts = drawTree(root, maxW);
+    const parts2 = drawProakis(root, maxW, codes);
+    const byDepth = {}, byKey2 = {};
+    parts.forEach(p => (byDepth[p.d] = byDepth[p.d] || []).push(p.el));
+    parts2.forEach(p => (byKey2[p.d] = byKey2[p.d] || []).push(p.el));
+    const depths = [...new Set([...Object.keys(byDepth), ...Object.keys(byKey2)].map(Number))].sort((a,b) => a-b);
+    for (const d of depths){
+      if (my !== token) return;
+      (byDepth[d] || []).forEach(el => el.classList.add("in"));
+      (byKey2[d] || []).forEach(el => el.classList.add("in"));
+      await sleep(150);
+    }
+
+    await sleep(200);
+    for (const [ch, w] of syms){
+      if (my !== token) return;
+      const c = codes.get(ch);
+      const cell = rowMap.get(ch).querySelector(".code");
+      cell.innerHTML = `${c}<span class="len">${c.length}b</span>`;
+      cell.classList.add("in");
+      await sleep(Math.max(12, Math.min(70, 700 / syms.length)));
+    }
+    $("freqNote").textContent = "Short codes for hot letters, long codes for cold ones";
+
+    /* --- 05 encode --- */
+    await sleep(360);
+    if (my !== token) return;
+    stage(4);
+    $("cOut").classList.remove("hidden");
+
+    const origBytes = byteLen(text);
+    const origBits = origBytes * 8;
+    let newBits = 0;
+    syms.forEach(([ch, w]) => newBits += w * codes.get(ch).length);
+    let tableBits = 0;
+    syms.forEach(([ch]) => tableBits += byteLen(ch) * 8 + 5 + codes.get(ch).length);
+
+    const newBytes = Math.ceil(newBits / 8);
+    const withTable = Math.ceil((newBits + tableBits) / 8);
+    const saved = origBytes > 0 ? (1 - newBytes / origBytes) * 100 : 0;
+
+    // segment bars, one block per unique character
+    const bo = $("barOrig"), bn = $("barNew");
+    bo.innerHTML = ""; bn.innerHTML = "";
+    syms.forEach(([ch, w]) => {
+      const col = heat(w / maxW);
+      const a = document.createElement("div");
+      a.className = "seg";
+      a.style.background = col;
+      a.style.flexGrow = w * byteLen(ch) * 8;
+      a.title = `${glyph(ch)} — ${fmt(w * byteLen(ch) * 8)} bits (${byteLen(ch) * 8} × ${w})`;
+      bo.appendChild(a);
+      const b = document.createElement("div");
+      b.className = "seg";
+      b.style.background = col;
+      b.style.flexGrow = w * codes.get(ch).length;
+      b.title = `${glyph(ch)} — ${fmt(w * codes.get(ch).length)} bits (${codes.get(ch).length} × ${w})`;
+      bn.appendChild(b);
+    });
+
+    $("capOrig").textContent = `${fmt(origBits)} bits`;
+    const scale = Math.max(origBits, newBits);
+    const w0 = (origBits / scale * 100).toFixed(2) + "%";
+    bo.style.width = w0; bn.style.width = w0;
+    await sleep(60);
+    if (my !== token) return;
+    bn.style.width = (newBits / scale * 100).toFixed(2) + "%";
+    $("capNew").textContent = `${fmt(newBits)} bits`;
+
+    // count-up / count-down
+    const steps = fast ? 1 : 26;
+    for (let i = 1; i <= steps; i++){
+      if (my !== token) return;
+      const f = i / steps;
+      $("oOrig").textContent = fmt(origBytes);
+      $("oNew").textContent = fmt(Math.round(origBytes + (newBytes - origBytes) * f));
+      $("oSaved").textContent = (saved * f).toFixed(1) + "%";
+      $("oAvg").textContent = (origBits / chars + (newBits / chars - origBits / chars) * f).toFixed(2);
+      await sleep(26);
+    }
+    if (my !== token) return;
+    $("oNew").textContent = fmt(newBytes);
+    $("oSaved").textContent = saved.toFixed(1) + "%";
+    $("oAvg").textContent = (newBits / chars).toFixed(2);
+    $("boxSaved").className = "big " + (saved > 0 ? "win" : "loss");
+
+    // bit stream
+    const CAP = 1400;
+    const sv = $("stream");
+    sv.innerHTML = "";
+    let used = 0;
+    for (const ch of text){
+      if (used >= CAP) break;
+      const c = codes.get(ch);
+      const s = document.createElement("span");
+      s.className = "bg";
+      s.textContent = c;
+      s.style.color = heat(freqOf.get(ch) / maxW);
+      s.title = `${glyph(ch)} → ${c}`;
+      sv.appendChild(s);
+      used += c.length;
+    }
+    if (used < newBits){
+      const more = document.createElement("span");
+      more.className = "trunc";
+      more.textContent = `… ${fmt(newBits - used)} more bits not shown`;
+      sv.appendChild(more);
+    }
+
+    const net = origBytes > 0 ? (1 - withTable / origBytes) * 100 : 0;
+    const netTxt = net >= 0 ? `net ${net.toFixed(1)}% smaller` : `net ${Math.abs(net).toFixed(1)}% larger`;
+    $("foot").innerHTML =
+      `Payload only: <code>${fmt(newBytes)} bytes</code>. To actually decode it you must also ship the code table, ` +
+      `roughly <code>${fmt(Math.ceil(tableBits/8))} bytes</code> for ${syms.length} characters — so a real file lands near ` +
+      `<code>${fmt(withTable)} bytes</code> (${netTxt}). That overhead is why Huffman pays off on long text and loses on short text.`;
+
+    $("run").disabled = false;
+    $("skip").disabled = true;
+    fast = false;
+  }
+
+  /* ---------- events ---------- */
+  /* ---------- File lab ---------- */
+  const FL = { files: [], cur: 0, view: "hex", off: 0, sort: "val", sel: -1, limit: 1, an: null, order: [] };
+  const WIN = 192;
+  const rng = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+
+  function bmp(w, h, px){
+    const row = Math.ceil(w * 3 / 4) * 4, size = 54 + row * h, u = new Uint8Array(size), dv = new DataView(u.buffer);
+    u[0] = 66; u[1] = 77; dv.setUint32(2, size, true); dv.setUint32(10, 54, true); dv.setUint32(14, 40, true);
+    dv.setInt32(18, w, true); dv.setInt32(22, h, true); dv.setUint16(26, 1, true); dv.setUint16(28, 24, true);
+    dv.setUint32(34, row * h, true); dv.setUint32(38, 2835, true); dv.setUint32(42, 2835, true);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++){
+      const c = px(x, y), o = 54 + y * row + x * 3;
+      u[o] = c[2]; u[o + 1] = c[1]; u[o + 2] = c[0];
+    }
+    return u;
+  }
+
+  function mkSamples(){
+    const r = rng(7), pick = a => a[Math.floor(r() * a.length)];
+    const words = "the of and to in is that it was for on are with as at be this from have or by one had not but what all were when we there can an your which their said if do will each about how up out them then she many some so these would other into has more her two like him see time could no make than first been its who now people my made over did down only way find use may water long little very after words called just where most know".split(" ");
+    let text = "";
+    while (text.length < 6000){
+      const n = 6 + Math.floor(r() * 10), w = [];
+      for (let i = 0; i < n; i++) w.push(pick(words));
+      const t = w.join(" ");
+      text += t[0].toUpperCase() + t.slice(1) + ". ";
+    }
+    const names = ["Ada", "Bola", "Chidi", "Dayo", "Efe", "Funmi", "Gbenga", "Hauwa"];
+    const json = JSON.stringify(Array.from({ length: 70 }, (_, i) => ({ id: i + 1, name: pick(names), active: r() > .3, score: Math.round(r() * 1000) / 10, tags: ["a", "b"].slice(0, 1 + Math.floor(r() * 2)) })), null, 2);
+    let csv = "id,date,amount,status\n";
+    for (let i = 0; i < 220; i++) csv += `${i + 1},2026-${String(1 + i % 12).padStart(2, "0")}-${String(1 + i % 28).padStart(2, "0")},${(r() * 5000).toFixed(2)},${pick(["paid", "pending", "failed"])}\n`;
+    let code = "";
+    for (let i = 0; i < 30; i++) code += `function handler${i}(req, res) {\n  const user = db.find(req.params.id);\n  if (!user) { return res.status(404).send("not found"); }\n  res.json({ id: user.id, total: user.items.length * ${i + 2} });\n}\n\n`;
+    const icon = bmp(48, 48, (x, y) => {
+      const d = Math.hypot(x - 24, y - 24);
+      return d < 8 ? [255, 160, 40] : d < 16 ? [30, 110, 220] : d < 19 ? [20, 30, 60] : [245, 245, 245];
+    });
+    const nz = () => Math.floor(r() * 8);
+    const grad = bmp(64, 48, (x, y) => [Math.min(255, x * 4 + nz()), Math.min(255, y * 5 + nz()), Math.min(255, (x + y) * 2 + nz())]);
+    const sparse = new Uint8Array(8192).map(() => r() < .9 ? 0 : Math.floor(r() * 256));
+    const rand = new Uint8Array(8192).map(() => Math.floor(r() * 256));
+    const T = s => enc.encode(s);
+    return [
+      { short: "English text", name: "English text", data: T(text), note: "Letter use is uneven (space and e dominate), so Huffman lands near 4 to 5 bits per byte." },
+      { short: "JSON", name: "JSON data", data: T(json), note: "Braces, quotes, spaces and newlines repeat constantly, so they get very short codes." },
+      { short: "CSV", name: "CSV table", data: T(csv), note: "Digits are close to uniform, but commas and newlines are frequent. Decent, not dramatic." },
+      { short: "Source code", name: "Source code", data: T(code), note: "Small alphabet, so Huffman does fine. But the same lines repeat 30 times and Huffman can't exploit that. LZ-style tools can." },
+      { short: "Flat icon (BMP)", name: "Flat-colour icon (BMP)", data: icon, note: "Only a handful of byte values exist, so almost every byte gets a 1 or 2 bit code." },
+      { short: "Gradient (BMP)", name: "Smooth gradient (BMP)", data: grad, note: "Byte values are spread almost evenly, so Huffman gains little, even though neighbouring pixels are nearly identical. PNG predicts from neighbours first to fix this." },
+      { short: "Sparse binary", name: "Sparse binary (mostly zeros)", data: sparse, note: "Zero gets a 1-bit code and everything else pays a little more." },
+      { short: "Random / zip", name: "Random (or zip, jpg, encrypted)", data: rand, note: "Uniform bytes have no pattern to exploit. The code table costs more than it saves. Already-compressed files look just like this." }
+    ];
+  }
+
+  function detect(u){
+    const h = (...a) => a.every((v, i) => u[i] === v);
+    if (!u.length) return { label: "Empty file", text: false };
+    if (h(0x89, 0x50, 0x4E, 0x47)) return { label: "PNG image (already compressed)", text: false };
+    if (h(0xFF, 0xD8, 0xFF)) return { label: "JPEG image (already compressed)", text: false };
+    if (h(0x50, 0x4B, 3, 4)) return { label: "ZIP archive (already compressed)", text: false };
+    if (h(0x1F, 0x8B)) return { label: "gzip (already compressed)", text: false };
+    if (h(0x25, 0x50, 0x44, 0x46)) return { label: "PDF document", text: false };
+    if (h(0x47, 0x49, 0x46, 0x38)) return { label: "GIF image", text: false };
+    if (h(0x7F, 0x45, 0x4C, 0x46)) return { label: "ELF executable", text: false };
+    if (h(0x4D, 0x5A)) return { label: "Windows executable", text: false };
+    if (h(0x42, 0x4D)) return { label: "BMP image (raw pixels)", text: false };
+    const m = Math.min(u.length, 4096); let pr = 0;
+    for (let i = 0; i < m; i++){ const c = u[i]; if ((c >= 32 && c < 127) || c === 9 || c === 10 || c === 13 || c >= 0xC2) pr++; }
+    return pr / m > .95 ? { label: "Text", text: true } : { label: "Binary data", text: false };
+  }
+
+  function analyze(u, n){
+    const freq = new Uint32Array(256);
+    for (let i = 0; i < n; i++) freq[u[i]]++;
+    let present = 0, H = 0, maxF = 1;
+    for (let b = 0; b < 256; b++){
+      const f = freq[b];
+      if (f){ present++; const p = f / n; H -= p * Math.log2(p); if (f > maxF) maxF = f; }
+    }
+    const codes = new Array(256).fill("");
+    let pool = [], uid = 256;
+    for (let b = 0; b < 256; b++) if (freq[b]) pool.push({ w: freq[b], b, id: b });
+    if (pool.length === 1) codes[pool[0].b] = "0";
+    else if (pool.length > 1){
+      while (pool.length > 1){
+        pool.sort((a, c) => a.w - c.w || a.id - c.id);
+        const a = pool.shift(), c = pool.shift();
+        pool.push({ w: a.w + c.w, l: a, r: c, id: uid++ });
+      }
+      (function walk(nd, pre){ if (nd.l){ walk(nd.l, pre + "0"); walk(nd.r, pre + "1"); } else codes[nd.b] = pre; })(pool[0], "");
+    }
+    let bits = 0;
+    for (let b = 0; b < 256; b++) bits += freq[b] * codes[b].length;
+    return { freq, n, present, H, codes, bits, maxF, table: 2 * present + 1 };
+  }
+
+  function addFile(f){
+    f.kind = detect(f.data);
+    const a = analyze(f.data, f.data.length);
+    f.ratio = f.data.length ? (Math.ceil(a.bits / 8) + a.table) / f.data.length : 1;
+    FL.files.push(f);
+    flSelect(FL.files.length - 1);
+  }
+
+  function flChips(){
+    const box = $("flChips");
+    box.replaceChildren();
+    FL.files.forEach((f, i) => {
+      const b = document.createElement("button");
+      b.className = "fchip" + (i === FL.cur ? " on" : "");
+      b.textContent = f.up ? f.name : f.short;
+      b.addEventListener("click", () => flSelect(i));
+      box.appendChild(b);
+    });
+  }
+
+  function flCmp(){
+    const box = $("flCmp");
+    box.replaceChildren();
+    FL.files.forEach((f, i) => {
+      const row = document.createElement("div");
+      row.className = "cmp-row" + (i === FL.cur ? " on" : "");
+      row.tabIndex = 0; row.setAttribute("role", "button");
+      const nm = document.createElement("div"); nm.textContent = f.name;
+      const tr = document.createElement("div"); tr.className = "track";
+      const fl = document.createElement("div"); fl.className = "fill";
+      fl.style.width = Math.min(100, f.ratio * 100) + "%";
+      fl.style.background = heat(Math.min(1, f.ratio));
+      tr.appendChild(fl);
+      const v = document.createElement("div"); v.className = "count"; v.textContent = (f.ratio * 100).toFixed(0) + "%";
+      row.append(nm, tr, v);
+      row.addEventListener("click", () => flSelect(i));
+      row.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " "){ e.preventDefault(); flSelect(i); } });
+      box.appendChild(row);
+    });
+  }
+
+  function flSelect(i){
+    FL.cur = i; FL.sel = -1; FL.off = 0;
+    const f = FL.files[i], len = f.data.length;
+    FL.limit = Math.max(1, len);
+    const sl = $("flLimit");
+    sl.min = 1; sl.max = Math.max(1, len); sl.value = FL.limit; sl.disabled = len < 2;
+    $("flBadge").textContent = f.kind.label;
+    $("flTree").disabled = !f.kind.text;
+    flChips(); flCmp(); flRender(); arSelect();
+  }
+
+  const BYTE_TXT = b => b === 32 ? "␣" : b === 10 ? "⏎" : (b > 32 && b < 127) ? String.fromCharCode(b) : "·";
+  const BYTE_VIEW = (b, an) => FL.view === "hex" ? b.toString(16).padStart(2, "0") : FL.view === "bin" ? b.toString(2).padStart(8, "0") : FL.view === "txt" ? BYTE_TXT(b) : an.codes[b];
+
+  function flDump(f, n, an){
+    const max = Math.max(0, n - WIN);
+    FL.off = Math.min(FL.off, max);
+    const sl = $("flOff");
+    sl.max = max; sl.value = FL.off; sl.disabled = max === 0;
+    const end = Math.min(n, FL.off + WIN), box = $("dump"), frag = document.createDocumentFragment();
+    box.className = "dump " + FL.view;
+    let wb = 0;
+    for (let i = FL.off; i < end; i++){
+      const b = f.data[i], s = document.createElement("span");
+      s.className = "bt" + (b === FL.sel ? " sel" : "");
+      s.dataset.b = b;
+      s.style.color = heat(Math.sqrt(an.freq[b] / an.maxF));
+      if (FL.sel >= 0 && b !== FL.sel) s.style.opacity = .3;
+      s.textContent = BYTE_VIEW(b, an);
+      s.title = `0x${b.toString(16).padStart(2, "0")} · ${fmt(an.freq[b])}× · code ${an.codes[b]}`;
+      wb += an.codes[b].length;
+      frag.appendChild(s);
+    }
+    box.replaceChildren(frag);
+    $("flWin").textContent = `bytes ${fmt(FL.off)}–${fmt(end - 1)} · this window: ${fmt((end - FL.off) * 8)} bits → ${fmt(wb)} bits`;
+  }
+
+  function flHist(an){
+    const order = [...Array(256).keys()];
+    if (FL.sort === "freq") order.sort((a, b) => an.freq[b] - an.freq[a] || a - b);
+    FL.order = order;
+    const frag = document.createDocumentFragment();
+    for (const b of order){
+      const d = document.createElement("div"), f = an.freq[b], t = Math.sqrt(f / an.maxF);
+      d.className = "hb" + (b === FL.sel ? " sel" : "");
+      d.style.height = f ? Math.max(3, t * 100) + "%" : "1px";
+      d.style.background = f ? heat(t) : "#33415F";
+      frag.appendChild(d);
+    }
+    $("hist").replaceChildren(frag);
+    $("flAxis").textContent = FL.sort === "val" ? "0x00 → 0xFF" : "most frequent → rarest";
+  }
+
+  function flReadout(b){
+    const an = FL.an, el = $("flRead");
+    if (!an || b < 0){ el.textContent = "Hover or tap the chart (or any byte above) to inspect it."; return; }
+    const f = an.freq[b], hx = "0x" + b.toString(16).padStart(2, "0").toUpperCase();
+    const ch = b > 32 && b < 127 ? ` “${String.fromCharCode(b)}”` : b === 32 ? " (space)" : b === 10 ? " (newline)" : "";
+    el.textContent = f
+      ? `${hx}${ch} · ${fmt(f)}× (${(f / an.n * 100).toFixed(2)}%) · code ${an.codes[b]} = ${an.codes[b].length} bits${an.codes[b].length === 8 ? " (no saving)" : an.codes[b].length > 8 ? " (costs more than 8)" : " instead of 8"}`
+      : `${hx}${ch} · never appears`;
+  }
+
+  function flGaugeInit(){
+    const box = $("flGauge");
+    [["Original", "o", "#4A6FE3"], ["Entropy limit", "e", "#4FD9A0"], ["Huffman payload", "p", "#E8C547"], ["+ code table", "t", "#F2803C"]].forEach(([lab, k, col]) => {
+      const row = document.createElement("div");
+      row.className = "gr";
+      row.innerHTML = `<span>${lab}</span><div class="track"><div class="fill" id="g_${k}"></div></div><span class="v" id="gv_${k}">0</span>`;
+      row.querySelector(".fill").style.background = col;
+      box.appendChild(row);
+    });
+  }
+
+  function flRender(){
+    const f = FL.files[FL.cur], n = Math.min(FL.limit, f.data.length);
+    $("flLimLbl").textContent = fmt(n);
+    if (!n){
+      $("dump").replaceChildren(); $("hist").replaceChildren();
+      $("flNote").textContent = "This file is empty, so there is nothing to compress.";
+      ["flSize", "flH", "flHuf", "flNet"].forEach(id => $(id).textContent = "0");
+      return;
+    }
+    const an = FL.an = analyze(f.data, n);
+    const pay = Math.ceil(an.bits / 8), net = pay + an.table, ent = n * an.H / 8;
+    $("flSize").textContent = fmt(n);
+    $("flH").textContent = an.H.toFixed(2);
+    $("flHuf").textContent = (an.bits / n).toFixed(2);
+    const saved = (1 - net / n) * 100;
+    $("flNet").textContent = (saved >= 0 ? "" : "−") + Math.abs(saved).toFixed(1) + "%";
+
+    const scale = Math.max(n, net, 1);
+    [["o", n], ["e", ent], ["p", pay], ["t", net]].forEach(([k, v]) => {
+      $("g_" + k).style.width = (v / scale * 100) + "%";
+      $("gv_" + k).textContent = fmt(Math.round(v)) + " B";
+    });
+
+    const r = net / n;
+    const verdict = r < .4 ? "Highly compressible." : r < .75 ? "Moderately compressible." : r < .97 ? "Barely compressible." : "Not worth it: Huffman would make this bigger or no smaller.";
+    $("flNote").textContent = `${verdict} ${an.present} distinct byte values, ${(an.bits / n).toFixed(2)} bits per byte against an entropy floor of ${an.H.toFixed(2)}. ${f.note || ""}`;
+
+    flDump(f, n, an);
+    flHist(an);
+    flReadout(FL.sel);
+  }
+
+  function flInit(){
+    FL.files = mkSamples().map(f => { f.kind = detect(f.data); const a = analyze(f.data, f.data.length); f.ratio = (Math.ceil(a.bits / 8) + a.table) / f.data.length; return f; });
+    flGaugeInit();
+    arInit();
+    flSelect(0);
+
+    $("flLimit").addEventListener("input", e => { FL.limit = +e.target.value; FL.sel = -1; flRender(); });
+    $("flOff").addEventListener("input", e => { FL.off = +e.target.value; flRender(); });
+    $("flViews").addEventListener("click", e => {
+      const b = e.target.closest("[data-v]"); if (!b) return;
+      FL.view = b.dataset.v;
+      document.querySelectorAll("#flViews .tab").forEach(t => t.classList.toggle("on", t === b));
+      flRender();
+    });
+    $("flSorts").addEventListener("click", e => {
+      const b = e.target.closest("[data-sort]"); if (!b) return;
+      FL.sort = b.dataset.sort;
+      document.querySelectorAll("#flSorts .tab").forEach(t => t.classList.toggle("on", t === b));
+      flRender();
+    });
+    $("dump").addEventListener("click", e => {
+      const t = e.target.closest(".bt"); if (!t) return;
+      const b = +t.dataset.b; FL.sel = FL.sel === b ? -1 : b; flRender();
+    });
+    const hist = $("hist");
+    const hbAt = e => { const r = hist.getBoundingClientRect(); const x = (e.clientX - r.left - 6) / (r.width - 12); return FL.order[Math.max(0, Math.min(255, Math.floor(x * 256)))]; };
+    hist.addEventListener("pointermove", e => { if (FL.an) flReadout(hbAt(e)); });
+    hist.addEventListener("pointerleave", () => flReadout(FL.sel));
+    hist.addEventListener("pointerdown", e => { if (!FL.an) return; const b = hbAt(e); FL.sel = FL.sel === b ? -1 : b; flRender(); flReadout(b); });
+
+    const load = async file => {
+      if (/\.hlz(\.zip)?$/i.test(file.name)){ showView("arc"); return acOpen(file); }
+      $("flBadge").textContent = "Reading " + file.name + "…";
+      try { addFile({ up: true, name: file.name, data: new Uint8Array(await file.arrayBuffer()), note: "Your file." }); }
+      catch (err){ $("flBadge").textContent = "Couldn’t read that file (probably too big for memory)."; }
+    };
+    $("flFile").addEventListener("change", async e => { for (const f of [...e.target.files]) await load(f); e.target.value = ""; });
+    const card = $("cFile");
+    card.addEventListener("dragover", e => e.preventDefault());
+    card.addEventListener("drop", async e => { e.preventDefault(); for (const f of [...e.dataTransfer.files]) await load(f); });
+
+    $("flTree").addEventListener("click", () => {
+      input.value = new TextDecoder().decode(FL.files[FL.cur].data.slice(0, 600));
+      meter(); run();
+      showView("huff");
+    });
+  }
+
+  function setStyle(k){
+    $("wrapA").classList.toggle("hidden", k !== "A");
+    $("wrapB").classList.toggle("hidden", k !== "B");
+    [["tabA","A"],["tabB","B"]].forEach(([id, key]) => {
+      $(id).classList.toggle("on", k === key);
+      $(id).setAttribute("aria-selected", String(k === key));
+    });
+  }
+  $("tabA").addEventListener("click", () => setStyle("A"));
+  $("tabB").addEventListener("click", () => setStyle("B"));
+
+  input.addEventListener("input", meter);
+  const nudge = () => {
+    const r = $("rail");
+    if (r.getBoundingClientRect().top > innerHeight * 0.55) r.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
+  };
+  $("run").addEventListener("click", () => { run(); nudge(); });
+  $("skip").addEventListener("click", () => { fast = true; $("skip").disabled = true; });
+  $("reset").addEventListener("click", () => {
+    token++;
+    $("skip").disabled = true;
+    input.value = "";
+    meter();
+    railClear();
+    ["cFreq","cMerge","cTree","cOut"].forEach(id => $(id).classList.add("hidden"));
+    input.focus();
+  });
+  document.querySelectorAll(".chip").forEach(b => {
+    b.addEventListener("click", () => { input.value = SAMPLES[b.dataset.s]; meter(); run(); nudge(); });
+  });
+
+  /* ---------- Compression arena ---------- */
+  //ENGINE-START
+  function hufLens(f){
+    const m = f.length, lens = new Uint8Array(m), idx = [];
+    for (let i = 0; i < m; i++) if (f[i] > 0) idx.push(i);
+    const k = idx.length;
+    if (k === 0) return lens;
+    if (k === 1){ lens[idx[0]] = 1; return lens; }
+    idx.sort((a, b) => f[a] - f[b]);
+    const w = new Float64Array(2 * k), par = new Int32Array(2 * k).fill(-1);
+    for (let i = 0; i < k; i++) w[i] = f[idx[i]];
+    let a = 0, b = k, n = k;
+    const pick = () => (a < k && (b >= n || w[a] <= w[b])) ? a++ : b++;
+    while (n < 2 * k - 1){ const x = pick(), y = pick(); w[n] = w[x] + w[y]; par[x] = n; par[y] = n; n++; }
+    const dep = new Uint16Array(2 * k);
+    for (let i = n - 2; i >= 0; i--) dep[i] = dep[par[i]] + 1;
+    for (let i = 0; i < k; i++) lens[idx[i]] = Math.min(255, dep[i]);
+    return lens;
+  }
+
+  function lz77(d, s, e, W, depth, lazy, lit, mat){
+    const HB = 17, head = new Int32Array(1 << HB).fill(-1), prev = new Int32Array(W), mask = W - 1, MAXL = 258;
+    let ins = s, bl = 0, bd = 0;
+    const hs = i => Math.imul((d[i] << 16) | (d[i + 1] << 8) | d[i + 2], 2654435761) >>> (32 - HB);
+    const upto = i => { for (; ins < i; ins++){ if (ins + 2 < e){ const h = hs(ins); prev[ins & mask] = head[h]; head[h] = ins; } } };
+    const find = i => {
+      bl = 0; bd = 0;
+      if (i + 2 >= e) return;
+      let p = head[hs(i)], t = depth;
+      const lim = Math.min(MAXL, e - i);
+      while (p >= 0 && i - p < W && t-- > 0){
+        if (d[p + bl] === d[i + bl]){
+          let l = 0;
+          while (l < lim && d[p + l] === d[i + l]) l++;
+          if (l > bl){ bl = l; bd = i - p; if (l >= lim) break; }
+        }
+        const q = prev[p & mask];
+        if (q >= p) break;
+        p = q;
+      }
+    };
+    let i = s;
+    while (i < e){
+      upto(i); find(i);
+      if (bl >= 3){
+        if (lazy && bl < 32 && i + 1 < e){
+          const l1 = bl, d1 = bd;
+          upto(i + 1); find(i + 1);
+          if (bl > l1){ lit(d[i]); i++; continue; }
+          bl = l1; bd = d1;
+        }
+        mat(bl, bd); i += bl;
+      } else { lit(d[i]); i++; }
+    }
+  }
+
+  function rleSize(d){
+    const n = d.length; let i = 0, out = 0, lit = 0;
+    while (i < n){
+      let j = i + 1;
+      while (j < n && d[j] === d[i] && j - i < 130) j++;
+      const r = j - i;
+      if (r >= 3){ if (lit){ out += lit + Math.ceil(lit / 128); lit = 0; } out += 2; } else lit += r;
+      i = j;
+    }
+    if (lit) out += lit + Math.ceil(lit / 128);
+    return out;
+  }
+
+  function lzwSize(d){
+    const n = d.length, SZ = 1 << 18, M = SZ - 1, keys = new Int32Array(SZ).fill(-1), vals = new Int32Array(SZ);
+    let next = 258, width = 9, bits = 0, w = -1;
+    for (let i = 0; i < n; i++){
+      const c = d[i];
+      if (w < 0){ w = c; continue; }
+      const key = (w << 8) | c;
+      let h = Math.imul(key, 2654435761) >>> 14;
+      while (keys[h] !== -1 && keys[h] !== key) h = (h + 1) & M;
+      if (keys[h] === key){ w = vals[h]; continue; }
+      bits += width;
+      if (next < 65536){ keys[h] = key; vals[h] = next++; if (next > (1 << width) && width < 16) width++; }
+      else { bits += width; keys.fill(-1); next = 258; width = 9; }
+      w = c;
+    }
+    if (w >= 0) bits += width;
+    return Math.ceil(bits / 8);
+  }
+
+  function bwtSize(d, s, e){
+    const n = e - s;
+    if (n < 2) return n + 10;
+    const sa = new Int32Array(n), rk = new Int32Array(n), tp = new Int32Array(n);
+    for (let i = 0; i < n; i++){ sa[i] = i; rk[i] = d[s + i]; }
+    for (let k = 1; ; k *= 2){
+      const c = (a, b) => rk[a] - rk[b] || rk[a + k < n ? a + k : a + k - n] - rk[b + k < n ? b + k : b + k - n];
+      sa.sort(c);
+      tp[sa[0]] = 0;
+      for (let i = 1; i < n; i++) tp[sa[i]] = tp[sa[i - 1]] + (c(sa[i - 1], sa[i]) ? 1 : 0);
+      rk.set(tp);
+      if (rk[sa[n - 1]] === n - 1 || k * 2 >= n) break;
+    }
+    const mtf = new Uint8Array(256), f = new Uint32Array(258);
+    for (let i = 0; i < 256; i++) mtf[i] = i;
+    let zr = 0;
+    const fz = () => { if (zr){ const dg = 31 - Math.clz32(zr + 1); f[0] += (dg + 1) >> 1; f[1] += dg >> 1; zr = 0; } };
+    for (let i = 0; i < n; i++){
+      const b = d[s + (sa[i] + n - 1) % n];
+      let j = 0;
+      while (mtf[j] !== b) j++;
+      if (j === 0){ zr++; continue; }
+      fz(); f[j + 1]++;
+      for (; j > 0; j--) mtf[j] = mtf[j - 1];
+      mtf[0] = b;
+    }
+    fz(); f[257] = 1;
+    const l = hufLens(f);
+    let bits = 0, u = 0;
+    for (let i = 0; i < 258; i++){ bits += f[i] * l[i]; if (f[i]) u++; }
+    return bits / 8 + u * 5 / 8 + 16;
+  }
+
+
+  function crc32(d){
+    let t = crc32.t, c;
+    if (!t){ t = crc32.t = new Int32Array(256); for (let n = 0; n < 256; n++){ c = n; for (let k = 0; k < 8; k++) c = c & 1 ? (c >>> 1) ^ 0xEDB88320 : c >>> 1; t[n] = c; } }
+    let r = -1;
+    for (let i = 0; i < d.length; i++) r = t[(r ^ d[i]) & 255] ^ (r >>> 8);
+    return (r ^ -1) >>> 0;
+  }
+
+  function filt(d, k, dec){
+    const n = d.length, o = new Uint8Array(n);
+    if (k === 9){
+      o.set(d);
+      for (let i = 0; i + 4 < n; i++){
+        const c = o[i];
+        if (c !== 0xE8 && c !== 0xE9) continue;
+        const t = o[i + 4];
+        if (t !== 0 && t !== 255) continue;
+        let v = o[i + 1] | (o[i + 2] << 8) | (o[i + 3] << 16);
+        v = (dec ? v - (i + 5) : v + (i + 5)) & 0xFFFFFF;
+        o[i + 1] = v & 255; o[i + 2] = (v >> 8) & 255; o[i + 3] = v >> 16;
+        i += 4;
+      }
+      return o;
+    }
+    if (dec) for (let i = 0; i < n; i++) o[i] = i >= k ? d[i] + o[i - k] : d[i];
+    else for (let i = 0; i < n; i++) o[i] = i >= k ? d[i] - d[i - k] : d[i];
+    return o;
+  }
+
+  function autoK(d){
+    const n = d.length;
+    if (n > 3 && ((d[0] === 77 && d[1] === 90) || (d[0] === 127 && d[1] === 69 && d[2] === 76 && d[3] === 70))) return 9;
+    const S = Math.min(n, 1 << 18), a0 = n > S ? (n - S) >> 1 : 0;
+    let best = 1e30, fk = 0;
+    for (const k of [0, 1, 3, 4]){
+      const c = new Uint32Array(256);
+      for (let i = a0; i < a0 + S; i++) c[k ? (d[i] - (i >= k ? d[i - k] : 0)) & 255 : d[i]]++;
+      let e = 0;
+      for (let b = 0; b < 256; b++) if (c[b]) e -= c[b] * Math.log2(c[b] / S);
+      if (e < best * 0.995){ best = e; fk = k; }
+    }
+    return fk;
+  }
+
+  // Context-mixing codec (PPM-class): orders 0-4 and 6, a match model, a gated logistic mixer, 32-bit arithmetic coder.
+  // Integer-only arithmetic, so encode and decode agree on every JS engine.
+  function cm(src, n, dec, prog){
+    if (!n) return new Uint8Array(0);
+    const SQ = [1,2,3,6,10,16,27,45,73,120,194,310,488,747,1101,1546,2047,2549,2994,3348,3607,3785,3901,3975,4022,4050,4068,4079,4085,4089,4092,4093,4094];
+    const sq = x => { if (x > 2047) return 4095; if (x < -2047) return 0; const w = x & 127, i = (x >> 7) + 16; return (SQ[i] * (128 - w) + SQ[i + 1] * w + 64) >> 7; };
+    const st = new Int16Array(4096);
+    { let pi = 0; for (let x = -2047; x <= 2047; x++){ const v = sq(x); for (let i = pi; i <= v; i++) st[i] = x; pi = v + 1; } for (let i = pi; i < 4096; i++) st[i] = 2047; }
+    const rt = new Int32Array(16);
+    for (let c = 0; c < 16; c++) rt[c] = Math.floor(65536 / (c + 1.6));
+    const NO = 5, TB = Math.min(22, Math.max(16, 35 - Math.clz32(n))), NI = NO + 3, LIM = 14;
+    const tabs = [];
+    for (let i = 0; i < NO; i++) tabs.push(new Uint16Array(1 << TB).fill(2048 << 4));
+    const t0 = new Uint16Array(256).fill(2048 << 4), mmP = new Uint16Array(64).fill(2048 << 4);
+    const mw = new Int32Array(768 * NI).fill(22000), xs = new Int32Array(NI), idx = new Int32Array(NO), base = new Int32Array(NO);
+    const ht = new Int32Array(1 << 20).fill(-1);
+    let out = dec ? new Uint8Array(n) : new Uint8Array(n + (n >> 4) + 64);
+    const buf = dec ? out : src;
+    let x1 = 0, x2 = 0xFFFFFFFF, x = 0, ip = 0, op = 0, c4 = 0, c8 = 0, mlen = 0, mptr = 0;
+    if (dec) for (let k = 0; k < 4; k++) x = ((x << 8) | (ip < src.length ? src[ip++] : 0)) >>> 0;
+    for (let i = 0; i < n; i++){
+      if (!dec && op + 16 > out.length){ const o2 = new Uint8Array(out.length * 2); o2.set(out); out = o2; }
+      if (prog && (i & 0x3FFFF) === 0) prog(i / n);
+      base[0] = Math.imul(c4 & 0xFF, 0x9E3779B1) + 1;
+      base[1] = Math.imul((c4 & 0xFFFF) + 0x10000, 0x85EBCA6B);
+      base[2] = Math.imul((c4 & 0xFFFFFF) ^ 0x3000000, 0xC2B2AE35);
+      base[3] = Math.imul(c4 ^ 0x5bd1e995, 0x27D4EB2F);
+      base[4] = Math.imul(c4 ^ Math.imul(c8 & 0xFFFF, 0x2F0B4A27), 0x165667B1);
+      const pb = mlen > 0 ? buf[mptr] : 0, mb = mlen === 0 ? 0 : mlen < 16 ? 1 : 2;
+      let c0 = 1;
+      for (let bp = 0; bp < 8; bp++){
+        xs[0] = st[t0[c0] >> 4];
+        for (let j = 0; j < NO; j++){ const q = Math.imul(base[j] ^ c0, 0x85EBCA6B) >>> (32 - TB); idx[j] = q; xs[j + 1] = st[tabs[j][q] >> 4]; }
+        let exp = -1, ml = 0;
+        if (mlen > 0 && ((pb | 256) >> (8 - bp)) === c0){ exp = (pb >> (7 - bp)) & 1; ml = mlen > 63 ? 63 : mlen; const s = st[mmP[ml] >> 4]; xs[NO + 1] = exp ? s : -s; } else xs[NO + 1] = 0;
+        xs[NO + 2] = 256;
+        const ws = (c0 + 256 * mb) * NI;
+        let dot = 0;
+        for (let j = 0; j < NI; j++) dot += xs[j] * mw[ws + j];
+        let p = sq(Math.floor(dot / 65536));
+        if (p < 1) p = 1; else if (p > 4095) p = 4095;
+        const xmid = x1 + ((x2 - x1) >>> 12) * p;
+        let bit;
+        if (dec) bit = x <= xmid ? 1 : 0; else bit = (src[i] >> (7 - bp)) & 1;
+        if (bit) x2 = xmid; else x1 = xmid + 1;
+        while (((x1 ^ x2) >>> 24) === 0){
+          if (dec) x = ((x << 8) | (ip < src.length ? src[ip++] : 0)) >>> 0; else out[op++] = x2 >>> 24;
+          x1 = (x1 << 8) >>> 0; x2 = ((x2 << 8) | 255) >>> 0;
+        }
+        const err = (bit << 12) - p;
+        for (let j = 0; j < NI; j++) mw[ws + j] += (xs[j] * err) >> 10;
+        const tg = bit ? 4095 : 0;
+        let v = t0[c0], pp = v >> 4, cc = v & 15;
+        pp += ((tg - pp) * rt[cc]) >> 16; if (cc < LIM) cc++; t0[c0] = (pp << 4) | cc;
+        for (let j = 0; j < NO; j++){ const t = tabs[j], q = idx[j]; v = t[q]; pp = v >> 4; cc = v & 15; pp += ((tg - pp) * rt[cc]) >> 16; if (cc < LIM) cc++; t[q] = (pp << 4) | cc; }
+        if (exp >= 0){ v = mmP[ml]; pp = v >> 4; cc = v & 15; pp += (((exp === bit ? 4095 : 0) - pp) * rt[cc]) >> 16; if (cc < LIM) cc++; mmP[ml] = (pp << 4) | cc; }
+        c0 = (c0 << 1) | bit;
+      }
+      const byte = c0 & 255;
+      if (dec) out[i] = byte;
+      c8 = (c8 << 8) | (c4 >>> 24); c4 = (c4 << 8) | byte;
+      if (mlen > 0 && buf[mptr] === byte){ if (mlen < 65535) mlen++; mptr++; } else mlen = 0;
+      const h = Math.imul(c4 ^ Math.imul(c8 & 255, 0x2F0B4A27), 0x9E3779B1) >>> 12;
+      if (mlen === 0 && i >= 5){
+        const q = ht[h];
+        if (q >= 0){ let l = 0; while (l < 32 && q - 1 - l >= 0 && buf[q - 1 - l] === buf[i - l]) l++; if (l >= 4){ mlen = l; mptr = q; } }
+      }
+      ht[h] = i + 1;
+    }
+    if (dec) return out;
+    for (let k = 0; k < 4; k++){ out[op++] = x1 >>> 24; x1 = (x1 << 8) >>> 0; }
+    return out.slice(0, op);
+  }
+
+  // LZMA-style codec: LZ77 parse + adaptive binary range coder with LZMA's state machine, rep matches,
+  // matched literals, slot/reverse-tree distance coding and direct bits. lc=3, lp=0, pb=2.
+  function lzmaEnc(d, W, depth, lazy, prog){
+    const n = d.length;
+    let out = new Uint8Array((n >> 1) + 1024), op = 0, low = 0, range = 0xFFFFFFFF, cache = 0, csz = 1;
+    const put = b => { if (op >= out.length){ const o = new Uint8Array(out.length * 2); o.set(out); out = o; } out[op++] = b; };
+    const shl = () => {
+      const lo = low % 4294967296, carry = low >= 4294967296 ? 1 : 0;
+      if (lo < 0xFF000000 || carry){
+        let t = cache;
+        do { put((t + carry) & 255); t = 255; } while (--csz !== 0);
+        cache = Math.floor(lo / 16777216);
+      }
+      csz++; low = (lo % 16777216) * 256;
+    };
+    const enc = (p, i, bit) => {
+      const v = p[i], bound = (range >>> 11) * v;
+      if (!bit){ range = bound; p[i] = v + ((2048 - v) >> 5); } else { low += bound; range -= bound; p[i] = v - (v >> 5); }
+      while (range < 16777216){ range = (range << 8) >>> 0; shl(); }
+    };
+    const direct = (val, nb) => { for (let i = nb - 1; i >= 0; i--){ range = range >>> 1; if ((val >>> i) & 1) low += range; while (range < 16777216){ range = (range << 8) >>> 0; shl(); } } };
+    const tree = (a, off, nb, sym) => { let m = 1; for (let i = nb - 1; i >= 0; i--){ const b = (sym >> i) & 1; enc(a, off + m, b); m = (m << 1) | b; } };
+    const rtree = (a, off, nb, sym) => { let m = 1; for (let i = 0; i < nb; i++){ const b = sym & 1; sym >>= 1; enc(a, off + m, b); m = (m << 1) | b; } };
+    const P = k => new Uint16Array(k).fill(1024);
+    const mkL = () => ({ ch: P(2), lo: P(32), mid: P(32), hi: P(256) });
+    const isM = P(48), isR = P(12), g0 = P(12), g1 = P(12), g2 = P(12), r0l = P(48), litp = P(0x300 * 8), slotp = P(256), spec = P(116), alg = P(16), mL = mkL(), rL = mkL();
+    const encLen = (L, len, ps) => {
+      len -= 2;
+      if (len < 8){ enc(L.ch, 0, 0); tree(L.lo, ps * 8, 3, len); }
+      else if (len < 16){ enc(L.ch, 0, 1); enc(L.ch, 1, 0); tree(L.mid, ps * 8, 3, len - 8); }
+      else { enc(L.ch, 0, 1); enc(L.ch, 1, 1); tree(L.hi, 0, 8, len - 16); }
+    };
+    let state = 0, pos = 0, r0 = 0, r1 = 0, r2 = 0, r3 = 0;
+    const rep = [0, 0, 0, 0];
+    const lit = b => {
+      const ps = pos & 3;
+      if (state >= 7 && pos > rep[0] && b === d[pos - rep[0] - 1]){
+        enc(isM, state * 4 + ps, 1); enc(isR, state, 1); enc(g0, state, 0); enc(r0l, state * 4 + ps, 0);
+        state = state < 7 ? 9 : 11;
+      } else {
+        enc(isM, state * 4 + ps, 0);
+        const off = 0x300 * ((pos ? d[pos - 1] : 0) >> 5);
+        if (state < 7) tree(litp, off, 8, b);
+        else {
+          let mb = d[pos - rep[0] - 1], offs = 0x100, sym = b | 0x100;
+          do {
+            mb <<= 1;
+            enc(litp, off + offs + (mb & offs) + (sym >> 8), (sym >> 7) & 1);
+            sym <<= 1;
+            offs &= ~(mb ^ sym);
+          } while (sym < 0x10000);
+        }
+        state = state < 4 ? 0 : state < 10 ? state - 3 : state - 6;
+      }
+      pos++;
+      if (prog && (pos & 0xFFFFF) === 0) prog(pos / n);
+    };
+    const mat = (len, dist) => {
+      const d0 = dist - 1, ps = pos & 3;
+      enc(isM, state * 4 + ps, 1);
+      let ri = -1;
+      for (let i = 0; i < 4; i++) if (rep[i] === d0){ ri = i; break; }
+      if (ri >= 0){
+        enc(isR, state, 1);
+        if (ri === 0){ enc(g0, state, 0); enc(r0l, state * 4 + ps, 1); }
+        else {
+          enc(g0, state, 1);
+          if (ri === 1) enc(g1, state, 0); else { enc(g1, state, 1); enc(g2, state, ri - 2); }
+          const dd = rep[ri];
+          for (let k = ri; k > 0; k--) rep[k] = rep[k - 1];
+          rep[0] = dd;
+        }
+        encLen(rL, len, ps);
+        state = state < 7 ? 8 : 11;
+      } else {
+        enc(isR, state, 0);
+        encLen(mL, len, ps);
+        const ls = Math.min(len - 2, 3);
+        let slot;
+        if (d0 < 4) slot = d0; else { const nb = 31 - Math.clz32(d0); slot = (nb << 1) | ((d0 >>> (nb - 1)) & 1); }
+        tree(slotp, ls * 64, 6, slot);
+        if (slot >= 4){
+          const fb = (slot >> 1) - 1, base = (2 | (slot & 1)) << fb, rem = d0 - base;
+          if (slot < 14) rtree(spec, base - slot - 1, fb, rem);
+          else { direct(rem >>> 4, fb - 4); rtree(alg, 0, 4, rem & 15); }
+        }
+        rep[3] = rep[2]; rep[2] = rep[1]; rep[1] = rep[0]; rep[0] = d0;
+        state = state < 7 ? 7 : 10;
+      }
+      pos += len;
+    };
+    lz77(d, 0, n, W, depth, lazy, lit, mat);
+    for (let i = 0; i < 5; i++) shl();
+    return out.slice(0, op);
+  }
+
+  function lzmaDec(src, n){
+    const out = new Uint8Array(n);
+    let ip = 1, code = 0, range = 0xFFFFFFFF;
+    for (let i = 0; i < 4; i++) code = ((code << 8) | (ip < src.length ? src[ip++] : 0)) >>> 0;
+    const bit = (p, i) => {
+      const v = p[i], bound = (range >>> 11) * v; let r;
+      if (code < bound){ range = bound; p[i] = v + ((2048 - v) >> 5); r = 0; } else { code -= bound; range -= bound; p[i] = v - (v >> 5); r = 1; }
+      while (range < 16777216){ range = (range << 8) >>> 0; code = ((code << 8) | (ip < src.length ? src[ip++] : 0)) >>> 0; }
+      return r;
+    };
+    const direct = nb => { let r = 0; for (let i = 0; i < nb; i++){ range = range >>> 1; let b = 0; if (code >= range){ code -= range; b = 1; } r = (r << 1) | b; while (range < 16777216){ range = (range << 8) >>> 0; code = ((code << 8) | (ip < src.length ? src[ip++] : 0)) >>> 0; } } return r; };
+    const tree = (a, off, nb) => { let m = 1; for (let i = 0; i < nb; i++) m = (m << 1) | bit(a, off + m); return m - (1 << nb); };
+    const rtree = (a, off, nb) => { let m = 1, r = 0; for (let i = 0; i < nb; i++){ const b = bit(a, off + m); m = (m << 1) | b; r |= b << i; } return r; };
+    const P = k => new Uint16Array(k).fill(1024);
+    const mkL = () => ({ ch: P(2), lo: P(32), mid: P(32), hi: P(256) });
+    const isM = P(48), isR = P(12), g0 = P(12), g1 = P(12), g2 = P(12), r0l = P(48), litp = P(0x300 * 8), slotp = P(256), spec = P(116), alg = P(16), mL = mkL(), rL = mkL();
+    const decLen = (L, ps) => !bit(L.ch, 0) ? 2 + tree(L.lo, ps * 8, 3) : !bit(L.ch, 1) ? 10 + tree(L.mid, ps * 8, 3) : 18 + tree(L.hi, 0, 8);
+    let state = 0, pos = 0;
+    const rep = [0, 0, 0, 0];
+    while (pos < n){
+      const ps = pos & 3;
+      if (!bit(isM, state * 4 + ps)){
+        const off = 0x300 * ((pos ? out[pos - 1] : 0) >> 5);
+        let sym = 1;
+        if (state < 7) while (sym < 256) sym = (sym << 1) | bit(litp, off + sym);
+        else {
+          let mb = out[pos - rep[0] - 1], offs = 0x100;
+          while (sym < 256){
+            mb <<= 1;
+            const mbit = mb & offs, b = bit(litp, off + offs + mbit + sym);
+            sym = (sym << 1) | b;
+            if (((mb >> 8) & 1) !== b) offs = 0;
+          }
+        }
+        out[pos++] = sym & 255;
+        state = state < 4 ? 0 : state < 10 ? state - 3 : state - 6;
+        continue;
+      }
+      let len;
+      if (bit(isR, state)){
+        if (!bit(g0, state)){
+          if (!bit(r0l, state * 4 + ps)){ out[pos] = out[pos - rep[0] - 1]; pos++; state = state < 7 ? 9 : 11; continue; }
+        } else {
+          let dd;
+          if (!bit(g1, state)) dd = rep[1]; else { if (!bit(g2, state)) dd = rep[2]; else { dd = rep[3]; rep[3] = rep[2]; } rep[2] = rep[1]; }
+          rep[1] = rep[0]; rep[0] = dd;
+        }
+        len = decLen(rL, ps);
+        state = state < 7 ? 8 : 11;
+      } else {
+        len = decLen(mL, ps);
+        const slot = tree(slotp, Math.min(len - 2, 3) * 64, 6);
+        let d0 = slot;
+        if (slot >= 4){
+          const fb = (slot >> 1) - 1, base = (2 | (slot & 1)) << fb;
+          if (slot < 14) d0 = base + rtree(spec, base - slot - 1, fb);
+          else { const hi = direct(fb - 4); d0 = base + hi * 16 + rtree(alg, 0, 4); }
+        }
+        rep[3] = rep[2]; rep[2] = rep[1]; rep[1] = rep[0]; rep[0] = d0;
+        state = state < 7 ? 7 : 10;
+      }
+      for (let i = 0; i < len && pos < n; i++, pos++) out[pos] = out[pos - rep[0] - 1];
+    }
+    return out;
+  }
+
+  function hlzOpen(m, post){
+    const u = m.data;
+    if (u.length < 12 || u[0] !== 72 || u[1] !== 76 || u[2] !== 90 || u[3] < 49 || u[3] > 51){ post({ t: "o", err: "That isn’t an HLZ archive." }); return; }
+    const ver = u[3] - 48, dv = new DataView(u.buffer, u.byteOffset, u.byteLength), dc = new TextDecoder();
+    const nf = dv.getUint32(4, true), total = dv.getUint32(8, true), gap = ver === 1 ? 15 : 11;
+    let q = 12, p0 = 12; const meta = [];
+    for (let i = 0; i < nf; i++){
+      const nl = dv.getUint16(q, true), name = dc.decode(u.subarray(q + 2, q + 2 + nl));
+      q += 2 + nl;
+      meta.push({ name, size: dv.getUint32(q, true), crc: dv.getUint32(q + 4, true), k: u[q + 8] });
+      q += 9; p0 += gap + nl;
+    }
+    const pay = u.subarray(p0);
+    post({ t: "p", f: .05, l: "Decoding archive" });
+    const lzm = ver === 3;
+    const all = lzm ? lzmaDec(pay, total) : cm(pay, total, true, f => post({ t: "p", f: .05 + .9 * f, l: "Decoding archive" }));
+    let off = 0; const files = [];
+    for (const e of meta){
+      let seg = all.slice(off, off + e.size); off += e.size;
+      if (e.k) seg = filt(seg, e.k, true);
+      files.push({ name: e.name, k: e.k, data: seg, ok: crc32(seg) === e.crc });
+    }
+    post({ t: "o", files, lz: lzm, ver });
+  }
+
+  function route(m){ return m.cmd === "arc" ? arc : m.cmd === "open" ? hlzOpen : runAll; }
+
+  function arc(m, post){
+    const ext = nm => (nm.split(".").pop() || "").toLowerCase();
+    const lzm = m.codec === "lzma";
+    const enc1 = (q, f) => lzm ? lzmaEnc(q, 1 << 22, 64, true, f) : cm(q, q.length, false, f);
+    const dec1 = (c, len, f) => lzm ? lzmaDec(c, len) : cm(c, len, true, f);
+    const fs = m.files.slice().sort((a, b) => ext(a.name).localeCompare(ext(b.name)) || a.name.localeCompare(b.name));
+    const meta = [], parts = []; let total = 0;
+    for (const f of fs){
+      const k = autoK(f.data);
+      meta.push({ name: f.name, size: f.data.length, crc: crc32(f.data), k });
+      const q = k ? filt(f.data, k, false) : f.data;
+      parts.push(q); total += q.length;
+    }
+    const all = new Uint8Array(total); let o = 0;
+    for (const q of parts){ all.set(q, o); o += q.length; }
+    const t0 = performance.now();
+    let sep = 0;
+    parts.forEach((q, i) => { post({ t: "p", f: .45 * i / parts.length, l: "Compressing each file alone" }); sep += enc1(q).length + 12; });
+    const solid = enc1(all, f => post({ t: "p", f: .45 + .3 * f, l: "Compressing solid block" }));
+    const back = dec1(solid, total, f => post({ t: "p", f: .75 + .2 * f, l: "Verifying: decoding it back" }));
+    let ok = back.length === total;
+    for (let i = 0; ok && i < total; i++) if (back[i] !== all[i]) ok = false;
+    if (ok){ let off = 0; for (let i = 0; i < meta.length; i++){ let seg = back.subarray(off, off + meta[i].size); off += meta[i].size; if (meta[i].k) seg = filt(seg, meta[i].k, true); if (crc32(seg) !== meta[i].crc){ ok = false; break; } } }
+    const enc = new TextEncoder(), names = meta.map(e => enc.encode(e.name));
+    let hl = 12; names.forEach(nm => hl += 11 + nm.length);
+    const hlz = new Uint8Array(hl + solid.length), dv = new DataView(hlz.buffer);
+    hlz.set([72, 76, 90, lzm ? 51 : 50]); dv.setUint32(4, meta.length, true); dv.setUint32(8, total, true);
+    let q = 12;
+    meta.forEach((e, i) => { dv.setUint16(q, names[i].length, true); hlz.set(names[i], q + 2); q += 2 + names[i].length; dv.setUint32(q, e.size, true); dv.setUint32(q + 4, e.crc, true); hlz[q + 8] = e.k; q += 9; });
+    hlz.set(solid, hl);
+    post({ t: "a", hlz, solid: hlz.length, sep, raw: m.files.reduce((a, f) => a + f.data.length, 0), ok, ms: performance.now() - t0, n: meta.length });
+  }
+
+  function runAll(m, post){
+    let d = m.data; const n = d.length, W = m.W, wbits = 31 - Math.clz32(W);
+    const R = (name, bytes, t0, note) => post({ t: "r", name, bytes: Math.ceil(bytes), ms: performance.now() - t0, note });
+    const PS = (a, b, f, l) => post({ t: "p", f: a + (b - a) * f, l });
+    let fk = m.filter === "auto" ? autoK(d) : +m.filter;
+    if (fk > 0) d = filt(d, fk, false);
+    post({ t: "f", k: fk });
+
+    let t0 = performance.now(); PS(0, .05, 0, "Huffman");
+    const h = new Uint32Array(256);
+    for (let i = 0; i < n; i++) h[d[i]]++;
+    const hl = hufLens(h); let hb = 0, pc = 0;
+    for (let b = 0; b < 256; b++){ hb += h[b] * hl[b]; if (h[b]) pc++; }
+    R("Huffman (order-0)", hb / 8 + 2 * pc + 1, t0, "One short code per byte value. Looks at frequency only, never at order.");
+    t0 = performance.now(); PS(.05, .1, 0, "Run-length");
+    R("Run-length (RLE)", rleSize(d), t0, "Replaces a run of one repeated byte with a count and the byte.");
+    t0 = performance.now(); PS(.1, .2, 0, "LZW");
+    R("LZW (GIF, compress)", lzwSize(d), t0, "Grows a dictionary of phrases while reading and sends phrase numbers.");
+
+    t0 = performance.now(); PS(.2, .6, 0, "LZ77 match search");
+    const BL = 32768, lf = new Uint32Array(330), df = new Uint32Array(64);
+    let ntok = 0, defBits = 0, extra = 0, lits = 0, mats = 0, pos = 0, nextP = 1 << 20;
+    const flush = () => {
+      lf[256] = 1;
+      const ll = hufLens(lf), dl = hufLens(df); let b = 0, u = 0;
+      for (let i = 0; i < 330; i++){ b += lf[i] * ll[i]; if (lf[i]) u++; }
+      for (let i = 0; i < 64; i++){ b += df[i] * dl[i]; if (df[i]) u++; }
+      defBits += b + extra + u * 5 + 24;
+      lf.fill(0); df.fill(0); extra = 0; ntok = 0;
+    };
+    const tick = () => { if (pos >= nextP){ nextP += 1 << 20; PS(.2, .6, pos / n, "LZ77 match search"); } };
+    lz77(d, 0, n, W, m.depth, m.lazy,
+      b => { lf[b]++; lits++; pos++; if (++ntok >= BL) flush(); tick(); },
+      (len, dist) => {
+        mats++; pos += len;
+        const l = len - 3; let lc, le;
+        if (len === 258){ lc = 28; le = 0; } else if (l < 8){ lc = l; le = 0; } else { const nb = 31 - Math.clz32(l); lc = 4 * (nb - 1) + ((l >> (nb - 2)) & 3); le = nb - 2; }
+        const v = dist - 1; let dc, de;
+        if (v < 4){ dc = v; de = 0; } else { const nb = 31 - Math.clz32(v); dc = 2 * nb + ((v >> (nb - 1)) & 1); de = nb - 1; }
+        lf[257 + lc]++; df[dc]++; extra += le + de;
+        if (++ntok >= BL) flush(); tick();
+      });
+    if (ntok) flush();
+    const ms = performance.now() - t0;
+    post({ t: "r", name: "LZSS (plain LZ77 tokens)", bytes: Math.ceil((lits * 9 + mats * (wbits + 9)) / 8), ms, note: "LZ77 with fixed-width tokens: 1 flag bit, then a byte or a distance and length." });
+    post({ t: "r", name: "DEFLATE-style (LZ77 + Huffman)", bytes: Math.ceil(defBits / 8), ms, note: "What zip and gzip do: LZ77 matches, then Huffman on literals, lengths and distances. Estimated." });
+
+    {
+      t0 = performance.now();
+      const c = lzmaEnc(d, W, m.depth, m.lazy, f => PS(.6, .62, f, "LZMA-style range coder")), b = lzmaDec(c, n);
+      let ok = b.length === n;
+      for (let i = 0; ok && i < n; i++) if (b[i] !== d[i]) ok = false;
+      R("LZMA-style (range coder)" + (ok ? " ✓" : " ✗ MISMATCH"), c.length + 5, t0, "Real bytes, decoded back and checked. LZ77 matches with rep-distances, then an adaptive binary range coder with LZMA’s state machine, as in 7z and xz. Simple parser, not LZMA’s optimal one.");
+    }
+    if (m.cm){
+      t0 = performance.now();
+      const c = cm(d, n, false, f => PS(.6, .7, f, "Context mixing: encoding")), b = cm(c, n, true, f => PS(.7, .8, f, "Context mixing: verifying"));
+      let ok = b.length === n;
+      for (let i = 0; ok && i < n; i++) if (b[i] !== d[i]) ok = false;
+      R("Context mixing (PPM-class)" + (ok ? " ✓" : " ✗ MISMATCH"), c.length + 5, t0, "Real compressed bytes, decoded back and checked. Orders 0-6, a match model and a mixer, in the family of PPMd and lpaq.");
+    }
+    if (m.bwt){
+      t0 = performance.now(); let bb = 0; const BS = 1 << 18;
+      for (let s = 0; s < n; s += BS){ PS(.8, 1, s / n, "BWT block sort"); bb += bwtSize(d, s, Math.min(n, s + BS)); }
+      R("BWT + MTF + Huffman (bzip2-style)", bb, t0, "Sorts rotations so similar contexts sit together, then move-to-front and Huffman. Estimated.");
+    }
+    post({ t: "d" });
+  }
+  //ENGINE-END
+
+  const ENG = () => [hufLens, lz77, rleSize, lzwSize, bwtSize, crc32, filt, autoK, cm, lzmaEnc, lzmaDec, arc, hlzOpen, route, runAll].map(f => f.toString()).join("\n") + "\nonmessage=e=>route(e.data)(e.data,m=>postMessage(m));";
+  const AR = { w: null, run: 0, orig: 0, rows: [] };
+  const FNAME = { 0: "none", 1: "Delta-1", 3: "Delta-3 (RGB pixels)", 4: "Delta-4 (RGBA pixels)", 9: "x86 (executables)" };
+
+  async function gzSize(u8){
+    if (typeof CompressionStream === "undefined") return null;
+    try {
+      const rd = new Blob([u8]).stream().pipeThrough(new CompressionStream("gzip")).getReader();
+      let n = 0;
+      for (;;){ const { done, value } = await rd.read(); if (done) break; n += value.length; }
+      return n;
+    } catch (e){ return null; }
+  }
+
+  function arRow(name, bytes, ms, note, cls, box){
+    const r = bytes / AR.orig, row = document.createElement("div");
+    row.className = "ar-row" + (cls ? " " + cls : "");
+    row.title = note || "";
+    const cell = (t, c) => { const x = document.createElement("div"); x.className = c || ""; x.textContent = t; return x; };
+    const tr = document.createElement("div"), fl = document.createElement("div");
+    tr.className = "track"; fl.className = "fill";
+    fl.style.width = Math.min(100, r * 100) + "%"; fl.style.background = heat(Math.min(1, r));
+    tr.appendChild(fl);
+    row.append(cell(name), tr, cell(fmt(bytes) + " B", "num hm"), cell((r * 100).toFixed(1) + "%", "num"), cell(ms == null ? "" : ms < 1000 ? Math.round(ms) + " ms" : (ms / 1000).toFixed(1) + " s", "num hm"));
+    (box || $("arRes")).appendChild(row);
+    return row;
+  }
+
+  function arStop(){
+    if (AR.w){ AR.w.terminate(); AR.w = null; }
+    AR.run++;
+    $("arRun").disabled = false; $("arCancel").disabled = true; $("arProg").classList.add("hidden");
+  }
+
+  const PRE = { quick: { win: 15, eff: 0, cm: false, bwt: false, h: "Fast. Small dictionary, and the two slowest methods are skipped." }, bal: { win: 21, eff: 1, h: "A good default. The slow methods run only if the file is small enough." }, max: { win: 24, eff: 2, cm: true, bwt: true, h: "Biggest dictionary and most effort. Slower, with the smallest results." } };
+  function setPreset(k){
+    AR.pre = k;
+    const p = PRE[k], len = FL.files[FL.cur].data.length;
+    document.querySelectorAll("[data-pre]").forEach(b => b.classList.toggle("on", b.dataset.pre === k));
+    $("arFilter").value = "auto"; $("arWin").value = p.win; $("arEff").selectedIndex = p.eff;
+    $("arCm").checked = p.cm !== undefined ? p.cm : len <= 4 * 1024 * 1024;
+    $("arBwt").checked = p.bwt !== undefined ? p.bwt : len <= 8 * 1024 * 1024;
+    $("preHint").textContent = p.h;
+  }
+
+  function arSelect(){
+    const f = FL.files[FL.cur], len = f.data.length;
+    arStop();
+    $("arRes").replaceChildren(); $("arNote").textContent = "";
+    $("arStat").textContent = `${fmt(len)} bytes selected: ${f.name}`;
+    setPreset(AR.pre || "bal");
+    const z = $("lzN");
+    z.max = Math.max(64, Math.min(2000, len)); z.min = Math.min(64, z.max); z.value = Math.min(400, z.max);
+    arView();
+  }
+
+  function arRun(){
+    const f = FL.files[FL.cur];
+    if (!f.data.length) return;
+    arStop();
+    const my = ++AR.run;
+    AR.orig = f.data.length; AR.rows = [];
+    $("arRes").replaceChildren(); $("arNote").textContent = "";
+    arRow("Original", AR.orig, null, "Uncompressed size");
+    const eff = $("arEff");
+    const msg = { data: f.data, filter: $("arFilter").value, W: 1 << +$("arWin").value, depth: +eff.value, lazy: eff.selectedOptions[0].dataset.lazy === "1", bwt: $("arBwt").checked, cm: $("arCm").checked };
+    $("arRun").disabled = true; $("arCancel").disabled = false;
+    $("arProg").classList.remove("hidden"); $("arFill").style.width = "0%";
+    const gzP = gzSize(f.data);
+    let fk = 0;
+    const onMsg = async m => {
+      if (my !== AR.run) return;
+      if (m.t === "p"){ $("arFill").style.width = (m.f * 100).toFixed(1) + "%"; $("arStat").textContent = m.l + "…"; }
+      else if (m.t === "f") fk = m.k;
+      else if (m.t === "r"){ m.el = arRow(m.name, m.bytes, m.ms, m.note); AR.rows.push(m); }
+      else if (m.t === "d"){
+        const g = await gzP;
+        if (my !== AR.run) return;
+        if (g != null) arRow("gzip (real zlib, built in)", g, null, "Reference: your browser’s own gzip encoder.", "ref");
+        const best = AR.rows.reduce((a, b) => b.bytes < a.bytes ? b : a);
+        best.el.classList.add("best");
+        let t = `Winner: ${best.name}${/DEFLATE|BWT/.test(best.name) ? " (an estimate; the best real result is " + AR.rows.filter(r => !/DEFLATE|BWT/.test(r.name)).reduce((x, y) => y.bytes < x.bytes ? y : x).name + ")" : ""}, at ${(best.bytes / AR.orig * 100).toFixed(1)}% of the original size (a saving of ${(100 - best.bytes / AR.orig * 100).toFixed(1)}%). Pre-filter used: ${FNAME[fk]}.`;
+        if (g != null){ const dl = (1 - best.bytes / g) * 100; t += dl >= 0 ? ` That is ${dl.toFixed(1)}% smaller than gzip.` : ` That is ${(-dl).toFixed(1)}% larger than gzip.`; }
+        if (best.bytes >= AR.orig) t = `Nothing beat the original size. This data looks random or already compressed. ` + t;
+        $("arNote").textContent = t + " WinRAR-class tools also use bigger dictionaries, solid archives and PPMd or similar modelling, so treat this as a learning bench, not a verdict.";
+        $("arStat").textContent = "Done.";
+        arStop();
+      }
+    };
+    spawn(msg, onMsg, () => { $("arRes").replaceChildren(); AR.rows = []; arRow("Original", AR.orig, null, ""); $("arCancel").disabled = true; $("arStat").textContent = "Running on the main thread (workers are blocked here)…"; });
+  }
+
+  function spawn(msg, onMsg, reset){
+    const go = () => setTimeout(() => route(msg)(msg, onMsg), 30);
+    try {
+      const w = new Worker(URL.createObjectURL(new Blob([ENG()], { type: "text/javascript" })));
+      AR.w = w;
+      w.onmessage = e => onMsg(e.data);
+      w.onerror = ev => { ev.preventDefault(); w.terminate(); AR.w = null; reset(); go(); };
+      w.postMessage(msg);
+    } catch (err){ reset(); go(); }
+  }
+
+  async function deflateRaw(u8){
+    if (typeof CompressionStream === "undefined") return null;
+    try { return new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new CompressionStream("deflate-raw"))).arrayBuffer()); }
+    catch (e){ return null; }
+  }
+  async function zipBuild(entries){
+    const enc = new TextEncoder(), loc = [], cen = [], now = new Date();
+    const dt = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate(), tm = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1);
+    let off = 0;
+    for (const e of entries){
+      const nm = enc.encode(e.name);
+      let c = e.data.length ? await deflateRaw(e.data) : null, method = 8;
+      if (!c || c.length >= e.data.length){ c = e.data; method = 0; }
+      const h = new DataView(new ArrayBuffer(30));
+      h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, method, true); h.setUint16(10, tm, true); h.setUint16(12, dt, true);
+      h.setUint32(14, e.crc, true); h.setUint32(18, c.length, true); h.setUint32(22, e.data.length, true); h.setUint16(26, nm.length, true);
+      loc.push(new Uint8Array(h.buffer), nm, c);
+      const g = new DataView(new ArrayBuffer(46));
+      g.setUint32(0, 0x02014b50, true); g.setUint16(4, 20, true); g.setUint16(6, 20, true); g.setUint16(8, 0x0800, true); g.setUint16(10, method, true); g.setUint16(12, tm, true); g.setUint16(14, dt, true);
+      g.setUint32(16, e.crc, true); g.setUint32(20, c.length, true); g.setUint32(24, e.data.length, true); g.setUint16(28, nm.length, true); g.setUint32(42, off, true);
+      cen.push(new Uint8Array(g.buffer), nm);
+      off += 30 + nm.length + c.length;
+    }
+    let cs = 0; for (const q of cen) cs += q.length;
+    const eo = new DataView(new ArrayBuffer(22));
+    eo.setUint32(0, 0x06054b50, true); eo.setUint16(8, entries.length, true); eo.setUint16(10, entries.length, true); eo.setUint32(12, cs, true); eo.setUint32(16, off, true);
+    return new Blob([...loc, ...cen, new Uint8Array(eo.buffer)], { type: "application/zip" });
+  }
+
+  let DL = null;
+  if (window.claude && claude.use) claude.use("downloads").then(x => { DL = x; }).catch(() => {});
+  const AC = { zip: null, hlz: null };
+
+  async function acBuild(){
+    const up = FL.files.filter(f => f.up), set = up.length ? up : FL.files;
+    arStop();
+    const my = ++AR.run;
+    AR.orig = set.reduce((a, f) => a + f.data.length, 0);
+    if (!AR.orig) return;
+    $("acRes").replaceChildren(); $("acNote").textContent = "";
+    $("acZip").disabled = true; $("acHlz").disabled = true; $("acBuild").disabled = true; $("arCancel").disabled = false;
+    $("arProg").classList.remove("hidden"); $("arFill").style.width = "0%";
+    $("acInfo").textContent = `${set.length} files · ${fmt(AR.orig)} bytes${up.length ? "" : " (the 8 samples)"}`;
+    arRow("Original", AR.orig, null, "Uncompressed total", "", $("acRes"));
+    const zipP = zipBuild(set.map(f => ({ name: f.name.replace(/[\\/:*?"<>|]/g, "_"), data: f.data, crc: crc32(f.data) })));
+    const cn = $("acCodec").value === "lzma" ? "LZMA-style" : "context model";
+    const onMsg = async m => {
+      if (my !== AR.run) return;
+      if (m.t === "p"){ $("arFill").style.width = (m.f * 100).toFixed(1) + "%"; $("arStat").textContent = m.l + "…"; }
+      else if (m.t === "a"){
+        const zb = await zipP;
+        if (my !== AR.run) return;
+        AC.zip = zb; AC.hlz = m.hlz;
+        arRow("ZIP (real deflate, opens in WinRAR)", zb.size, null, "Each file compressed alone with zlib. A real .zip file.", "ref", $("acRes"));
+        arRow("Separate · " + cn, m.sep, null, "Each file compressed alone, no shared learning.", "", $("acRes"));
+        const r = arRow("Solid · " + cn + " (.hlz)", m.solid, m.ms, "All files as one block, grouped by type, each with its own filter.", "best", $("acRes"));
+        const sv = (1 - m.solid / m.sep) * 100, vs = (1 - m.solid / zb.size) * 100;
+        $("acNote").textContent = `${m.ok ? "Verified: decoded back and every CRC32 matched." : "WARNING: decode check failed."} ${sv >= 0 ? "Solid saves " + sv.toFixed(1) + "% over compressing separately" : "Solid costs " + (-sv).toFixed(1) + "% more than separate here (unrelated file types share little)"} and is ${vs >= 0 ? vs.toFixed(1) + "% smaller" : (-vs).toFixed(1) + "% larger"} than the zip.`;
+        $("acZip").disabled = !DL; $("acHlz").disabled = !DL;
+        if (!DL) $("acNote").textContent += " Downloads are unavailable in this view.";
+        $("arStat").textContent = "Done.";
+        arStop(); $("acBuild").disabled = false;
+      }
+    };
+    spawn({ cmd: "arc", codec: $("acCodec").value, files: set.map(f => ({ name: f.name, data: f.data })) }, onMsg, () => { $("arCancel").disabled = true; $("arStat").textContent = "Running on the main thread (workers are blocked here)…"; });
+  }
+
+  async function zipRead(u){
+    const dv = new DataView(u.buffer, u.byteOffset, u.byteLength);
+    let e = u.length - 22;
+    while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--;
+    if (e < 0) throw new Error("no zip directory");
+    const cnt = dv.getUint16(e + 10, true), dc = new TextDecoder(), res = [];
+    let q = dv.getUint32(e + 16, true);
+    for (let i = 0; i < cnt; i++){
+      const method = dv.getUint16(q + 10, true), cs = dv.getUint32(q + 20, true), nl = dv.getUint16(q + 28, true), xl = dv.getUint16(q + 30, true), cl = dv.getUint16(q + 32, true), lo = dv.getUint32(q + 42, true);
+      const name = dc.decode(u.subarray(q + 46, q + 46 + nl));
+      q += 46 + nl + xl + cl;
+      const ds = lo + 30 + dv.getUint16(lo + 26, true) + dv.getUint16(lo + 28, true);
+      let data = u.subarray(ds, ds + cs);
+      if (method === 8) data = new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer());
+      else if (method !== 0) continue;
+      res.push({ name, data });
+    }
+    return res;
+  }
+
+  async function acOpen(file){
+    arStop();
+    const my = ++AR.run;
+    $("ocRes").replaceChildren(); $("ocNote").textContent = "Reading " + file.name + "…";
+    let u = new Uint8Array(await file.arrayBuffer());
+    if (u[0] === 80 && u[1] === 75){
+      try {
+        const e = (await zipRead(u)).find(x => /\.hlz$/i.test(x.name));
+        if (!e){ $("ocNote").textContent = "That zip has no .hlz file inside."; return; }
+        u = e.data;
+      } catch (err){ $("ocNote").textContent = "Couldn’t read that zip."; return; }
+    }
+    $("arCancel").disabled = false; $("arProg").classList.remove("hidden"); $("arFill").style.width = "0%";
+    const onMsg = m => {
+      if (my !== AR.run) return;
+      if (m.t === "p"){ $("arFill").style.width = (m.f * 100).toFixed(1) + "%"; $("arStat").textContent = m.l + "…"; }
+      else if (m.t === "o"){
+        arStop();
+        if (m.err){ $("ocNote").textContent = m.err; return; }
+        const box = $("ocRes"), cell = (t, c) => { const x = document.createElement("div"); x.className = c || ""; x.textContent = t; return x; };
+        let bad = 0;
+        m.files.forEach(f => {
+          const row = document.createElement("div"); row.className = "oc-row";
+          if (!f.ok) bad++;
+          const sv = document.createElement("button"), an = document.createElement("button");
+          sv.className = an.className = "fchip"; sv.textContent = "Save"; an.textContent = "Analyse";
+          sv.disabled = !DL;
+          sv.addEventListener("click", () => acSave(f.name.split(/[\\/]/).pop(), f.data));
+          an.addEventListener("click", () => { addFile({ up: true, name: f.name, data: f.data, note: "Extracted from an .hlz archive." }); showView("files"); });
+          const act = document.createElement("div"); act.className = "act"; act.append(sv, an);
+          row.append(cell(f.name), cell(fmt(f.data.length) + " B", "num"), cell(f.k ? FNAME[f.k] || "filter " + f.k : "no filter", "num hm"), cell(f.ok ? "✓" : "✗", "num"), act);
+          box.appendChild(row);
+        });
+        $("ocNote").textContent = `${m.files.length} files, ${m.lz ? "LZMA-style" : "context-model"} codec${m.ver === 1 ? " (first-generation file)" : ""}. ${bad ? bad + " failed their CRC32 check." : "Every CRC32 matched."}`;
+        $("arStat").textContent = "Done.";
+      }
+    };
+    spawn({ cmd: "open", data: u }, onMsg, () => { $("arCancel").disabled = true; $("arStat").textContent = "Running on the main thread (workers are blocked here)…"; });
+  }
+
+  const acSave = async (name, data) => {
+    const u8 = data instanceof Uint8Array ? data : new Uint8Array(await data.arrayBuffer());
+    try { await DL.save({ filename: name, data: u8.slice() }); }
+    catch (e){
+      if (e && e.code === "rejected_extension"){
+        try { await DL.save({ filename: name + ".zip", data: await zipBuild([{ name, data: u8, crc: crc32(u8) }]) }); $("ocNote").textContent = "That file type can’t be saved directly here, so it was wrapped in a zip."; }
+        catch (e2){ if (e2 && e2.code !== "declined") $("ocNote").textContent = "Couldn’t save the file (" + (e2.code || "error") + ")."; }
+      } else if (e && e.code !== "declined") $("acNote").textContent = "Couldn’t save the file (" + (e.code || "error") + ").";
+    }
+  };
+
+  function arView(){
+    const f = FL.files[FL.cur], N = Math.min(+$("lzN").value, f.data.length), box = $("lzv");
+    $("lzLbl").textContent = fmt(N);
+    box.replaceChildren();
+    if (!N){ $("lzInfo").textContent = ""; return; }
+    const frag = document.createDocumentFragment();
+    let pos = 0, lits = 0, mats = 0, cov = 0;
+    lz77(f.data, 0, N, 1 << 15, 64, true,
+      b => { const s = document.createElement("span"); s.className = "lt"; s.textContent = BYTE_TXT(b); frag.appendChild(s); pos++; lits++; },
+      (len, dist) => {
+        const s = document.createElement("span");
+        s.className = "mt"; s.style.background = heat(Math.min(1, len / 40)); s.textContent = "←" + dist + "·" + len;
+        s.dataset.p = pos; s.dataset.l = len; s.dataset.d = dist;
+        frag.appendChild(s); pos += len; mats++; cov += len;
+      });
+    box.appendChild(frag);
+    $("lzInfo").textContent = `${lits} literals + ${mats} matches · ${(cov / N * 100).toFixed(0)}% of bytes copied · ${fmt(N * 8)} → ${fmt(lits * 9 + mats * 24)} bits`;
+  }
+
+  function arInit(){
+    document.querySelectorAll("[data-pre]").forEach(b => b.addEventListener("click", () => setPreset(b.dataset.pre)));
+    $("arRun").addEventListener("click", arRun);
+    $("arCancel").addEventListener("click", () => { arStop(); $("acBuild").disabled = false; $("arStat").textContent = "Cancelled."; });
+    $("lzN").addEventListener("input", arView);
+    $("acBuild").addEventListener("click", acBuild);
+    $("ocFile").addEventListener("change", e => { const f = e.target.files[0]; if (f) acOpen(f); e.target.value = ""; });
+    $("acZip").addEventListener("click", () => AC.zip && acSave("archive.zip", AC.zip));
+    $("acHlz").addEventListener("click", async () => { if (!AC.hlz) return; acSave("solid-archive.hlz.zip", await zipBuild([{ name: "archive.hlz", data: AC.hlz, crc: crc32(AC.hlz) }])); });
+    $("lzv").addEventListener("click", e => {
+      const t = e.target.closest(".mt"); if (!t) return;
+      const p = +t.dataset.p, l = +t.dataset.l, dd = +t.dataset.d, f = FL.files[FL.cur];
+      const src = [...f.data.slice(p - dd, p - dd + l)].map(BYTE_TXT).join("");
+      $("lzRead").textContent = `At byte ${fmt(p)}: copy ${l} bytes from ${dd} back: “${src}”`;
+    });
+  }
+
+  /* ---------- lessons / views ---------- */
+  const nav = document.querySelector(".snav"), navLinks = [...nav.querySelectorAll("a")], VIEWS = ["home", "huff", "files", "cmp", "arc", "lz"];
+  function showView(v){
+    VIEWS.forEach(k => $("v-" + k).classList.toggle("hidden", k !== v));
+    document.body.dataset.view = v;
+    let cur = null;
+    navLinks.forEach(a => {
+      const on = a.dataset.view === v;
+      if (on) cur = a;
+      a.classList.toggle("on", on);
+      if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+    });
+    if (cur) nav.scrollLeft = cur.offsetLeft - nav.clientWidth / 2 + cur.clientWidth / 2;
+    window.scrollTo({ top: 0, behavior: "auto" });
+  }
+  navLinks.forEach(a => a.addEventListener("click", e => { e.preventDefault(); showView(a.dataset.view); }));
+  document.addEventListener("click", e => { const g = e.target.closest("[data-go]"); if (g){ e.preventDefault(); showView(g.dataset.go); } });
+  addEventListener("scroll", () => $("toTop").classList.toggle("show", scrollY > 500), { passive: true });
+  $("toTop").addEventListener("click", () => scrollTo({ top: 0, behavior: reduced ? "auto" : "smooth" }));
+  showView("home");
+
+  /* ---------- guided tour ---------- */
+  const TOUR = [
+    { v: "home", t: "Welcome", x: "A quick tour of how this works. Skip it any time, and replay it from the Tour button at the top." },
+    { v: "home", s: ".snav", t: "Five lessons", x: "Tap a tab to jump to a lesson. Go in order for the full story, or pick what you’re curious about." },
+    { v: "huff", s: "#input", t: "Type any text", x: "Type or paste anything. The counters show its normal size: 8 bits for every character." },
+    { v: "huff", s: "#run", t: "Press Compress", x: "Huffman counts the letters, joins the rarest pairs and builds a code tree. You’ll watch every step. Try it after the tour." },
+    { v: "files", s: "#flChips", t: "Pick a file", x: "Choose a sample, or use Upload files for your own. Any type, any size, and it never leaves your device." },
+    { v: "files", s: "#flViews", t: "See the raw bytes", x: "Every file is just numbers from 0 to 255. Switch between hex, binary, text and Huffman codes, and tap a byte to find its copies." },
+    { v: "files", s: "#hist", t: "Count the byte values", x: "A few tall bars means lots of room to compress. A flat chart means almost none. Drag across it to inspect a byte." },
+    { v: "cmp", s: ".presets", t: "Choose a preset", x: "Quick, Balanced or Maximum. The fine controls are under Advanced settings." },
+    { v: "cmp", s: "#arRun", t: "Run all methods", x: "Eight real compressors race on your file. Shorter bars win, and a ✓ means the result was decoded back and checked." },
+    { v: "arc", s: "#acBuild", t: "Build an archive", x: "Pack many files into one solid block like WinRAR, then download a real .zip or reopen an .hlz you saved earlier." },
+    { v: "lz", s: "#lzN", t: "Peek inside LZ77", x: "Slide to show more bytes. Grey is a literal. Coloured tags are “copy from earlier” pointers. Tap one to see what it copies." },
+    { v: "home", t: "You’re ready", x: "Start with lesson 1. You can replay this tour any time from the Tour button at the top." }
+  ];
+  const TS = { i: 0, el: null, on: false, tok: 0 };
+  const TKEY = "hlab-tour-v1";
+  const tourSeen = () => { try { return localStorage.getItem(TKEY) === "1"; } catch (e){ return false; } };
+  const tourMark = () => { try { localStorage.setItem(TKEY, "1"); } catch (e){} };
+
+  function tourPlace(){
+    if (!TS.on || !TS.el) return;
+    const r = TS.el.getBoundingClientRect(), sp = $("tSpot"), pad = 6;
+    sp.style.left = (r.left - pad) + "px"; sp.style.top = (r.top - pad) + "px";
+    sp.style.width = (r.width + pad * 2) + "px"; sp.style.height = (r.height + pad * 2) + "px";
+  }
+  function tourShow(i){
+    TS.i = i;
+    const st = TOUR[i];
+    showView(st.v);
+    $("tTitle").textContent = st.t; $("tText").textContent = st.x;
+    $("tStep").textContent = `Step ${i + 1} of ${TOUR.length}`;
+    $("tBack").disabled = i === 0;
+    $("tNext").textContent = i === TOUR.length - 1 ? "Finish" : "Next";
+    [...$("tDots").children].forEach((d, k) => d.classList.toggle("on", k === i));
+    $("tour").classList.toggle("nt", !st.s);
+    TS.el = null;
+    if (st.s){
+      const el = document.querySelector(st.s), dt = el.closest("details");
+      if (dt && !dt.open) dt.open = true;
+      TS.el = el;
+      const tok = ++TS.tok;
+      const align = () => {
+        if (tok !== TS.tok || !TS.on) return;
+        if (st.s !== ".snav"){
+          const off = document.querySelector(".snav").getBoundingClientRect().bottom + 14;
+          window.scrollTo({ top: window.scrollY + el.getBoundingClientRect().top - off, behavior: "auto" });
+        }
+        tourPlace();
+      };
+      requestAnimationFrame(() => { align(); requestAnimationFrame(align); });
+      setTimeout(align, 150); setTimeout(align, 450);
+    }
+    $("tNext").focus();
+  }
+  function tourStart(){
+    if (TS.on) return;
+    TS.on = true;
+    document.body.classList.add("touring");
+    document.body.style.overflow = "hidden";
+    $("tDots").replaceChildren(...TOUR.map((_, k) => { const b = document.createElement("button"); b.setAttribute("aria-label", "Step " + (k + 1)); b.addEventListener("click", () => tourShow(k)); return b; }));
+    $("tour").classList.remove("hidden");
+    tourShow(0);
+  }
+  function tourEnd(){
+    TS.on = false; TS.tok++;
+    document.body.classList.remove("touring");
+    tourMark();
+    $("tour").classList.add("hidden");
+    document.body.style.overflow = "";
+    if (TS.i === TOUR.length - 1) showView("home");
+    const b = document.querySelector("[data-tour]"); if (b) b.focus();
+  }
+  $("tNext").addEventListener("click", () => TS.i === TOUR.length - 1 ? tourEnd() : tourShow(TS.i + 1));
+  $("tBack").addEventListener("click", () => TS.i > 0 && tourShow(TS.i - 1));
+  $("tSkip").addEventListener("click", tourEnd);
+  document.querySelectorAll("[data-tour]").forEach(b => b.addEventListener("click", tourStart));
+  addEventListener("resize", tourPlace);
+  addEventListener("scroll", tourPlace, { passive: true });
+  addEventListener("keydown", e => {
+    if (!TS.on) return;
+    if (e.key === "Escape") tourEnd();
+    else if (e.key === "ArrowRight") $("tNext").click();
+    else if (e.key === "ArrowLeft") $("tBack").click();
+  });
+  if (!tourSeen()) setTimeout(tourStart, 700);
+
+  input.value = SAMPLES.prose;
+  meter();
+  flInit();
+})();
+</script>
+</body>
+</html>
